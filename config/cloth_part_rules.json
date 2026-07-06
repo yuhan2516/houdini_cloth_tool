@@ -1,0 +1,14 @@
+{
+  "collision": ["body", "head", "hand", "foot", "shoe", "collision", "collider"],
+  "output": ["render", "final", "out", "output"],
+  "cloth_parts": {
+    "coat": ["coat", "jacket", "outer"],
+    "skirt": ["skirt"],
+    "shirt": ["shirt", "top", "blouse"],
+    "pants": ["pants", "trousers"],
+    "sleeve": ["sleeve"],
+    "belt": ["belt"],
+    "scarf": ["scarf"]
+  }
+}
+

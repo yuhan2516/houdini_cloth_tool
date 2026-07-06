@@ -1,0 +1,18 @@
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Editor and OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local agent/session metadata
+.agents/
+.codex/
+
+# Houdini temporary and backup files
+*.hipnc~
+*.hip~
+*.bak

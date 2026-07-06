@@ -1,0 +1,63 @@
+{
+  "fixed": ["thickness", "density"],
+  "editable": [
+    "stretch_stiffness",
+    "bend_stiffness",
+    "compression_stiffness",
+    "stretch_damping_ratio",
+    "bend_damping_ratio"
+  ],
+  "parm_map": {
+    "thickness_mode": "dothickness",
+    "thickness": "thickness",
+    "density_mode": "domass",
+    "density": "density",
+    "stretch_stiffness": "stretchstiffness",
+    "bend_stiffness": "bendstiffness",
+    "compression_stiffness": "compressstiffness",
+    "stretch_damping_ratio": "stretchdampingratio",
+    "bend_damping_ratio": "benddampingratio",
+    "normal_drag": "dragnormal",
+    "tangent_drag": "dragtangent"
+  },
+  "exponent_map": {
+    "stretch_stiffness": "stretchstiffnessexp",
+    "compression_stiffness": "compressstiffnessexp",
+    "bend_stiffness": "bendstiffnessexp"
+  },
+  "labels": {
+    "thickness": "Thickness",
+    "thickness_mode": "Thickness Mode",
+    "density": "Density",
+    "density_mode": "Mass Mode",
+    "stretch_damping_ratio": "Stretch Damping Ratio",
+    "bend_damping_ratio": "Bend Damping Ratio",
+    "normal_drag": "Normal Drag",
+    "tangent_drag": "Tangent Drag",
+    "stretch_stiffness": "Stretch Stiffness",
+    "compression_stiffness": "Compression Stiffness",
+    "bend_stiffness": "Bend Stiffness"
+  },
+  "parameter_groups": [
+    {
+      "label": "Mass / Thickness",
+      "parms": ["domass", "mass", "density", "dothickness", "thickness", "thicknessscale"]
+    },
+    {
+      "label": "Stretch",
+      "parms": ["stretchtype", "stretchstiffness", "stretchstiffnessexp", "stretchdampingratio", "stretchrestscale"]
+    },
+    {
+      "label": "Compression",
+      "parms": ["docompress", "compressstiffness", "compressstiffnessexp"]
+    },
+    {
+      "label": "Bend",
+      "parms": ["bendtype", "bendstiffness", "bendstiffnessexp", "benddampingratio", "bendrestscale"]
+    },
+    {
+      "label": "Drag",
+      "parms": ["dragnormal", "dragtangent"]
+    }
+  ]
+}

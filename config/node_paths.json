@@ -1,0 +1,87 @@
+{
+  "abc_groups": {
+    "cloth": {
+      "alembic": "/obj/xuezu/alembic42",
+      "file_parm": "fileName",
+      "object_path_parm": "objectPath"
+    },
+    "collision": {
+      "alembic": "/obj/xuezu/alembic40",
+      "file_parm": "fileName",
+      "object_path_parm": "objectPath"
+    },
+    "output": {
+      "alembic": "/obj/xuezu/alembic41",
+      "file_parm": "fileName",
+      "object_path_parm": "objectPath"
+    }
+  },
+  "alembic_node": "/obj/xuezu/alembic42",
+  "parts": {
+    "belt": {
+      "blast": "",
+      "blast_group_parm": "group",
+      "constraint_group": "",
+      "constraint_group_parm": "groupname",
+      "primitive_group": "",
+      "primitive_group_parm": "groupname",
+      "vellumcloth": ""
+    },
+    "coat": {
+      "blast": "/obj/xuezu_cloth/blast48",
+      "blast_group_parm": "group",
+      "constraint_group": "/obj/xuezu_cloth/group32",
+      "constraint_group_parm": "groupname",
+      "primitive_group": "/obj/xuezu_cloth/group24",
+      "primitive_group_parm": "groupname",
+      "vellumcloth": "/obj/xuezu_cloth/vellumcloth10"
+    },
+    "pants": {
+      "blast": "/obj/xuezu_cloth/blast89",
+      "blast_group_parm": "group",
+      "constraint_group": "/obj/xuezu_cloth/group55",
+      "constraint_group_parm": "groupname",
+      "primitive_group": "/obj/xuezu_cloth/group54",
+      "primitive_group_parm": "groupname",
+      "vellumcloth": "/obj/xuezu_cloth/vellumcloth14"
+    },
+    "scarf": {
+      "blast": "",
+      "blast_group_parm": "group",
+      "constraint_group": "",
+      "constraint_group_parm": "groupname",
+      "primitive_group": "",
+      "primitive_group_parm": "groupname",
+      "vellumcloth": ""
+    },
+    "shirt": {
+      "blast": "",
+      "blast_group_parm": "group",
+      "constraint_group": "",
+      "constraint_group_parm": "groupname",
+      "primitive_group": "",
+      "primitive_group_parm": "groupname",
+      "vellumcloth": ""
+    },
+    "skirt": {
+      "blast": "/obj/xuezu_cloth/blast60",
+      "blast_group_parm": "group",
+      "constraint_group": "/obj/xuezu_cloth/group41",
+      "constraint_group_parm": "groupname",
+      "primitive_group": "/obj/xuezu_cloth/group29",
+      "primitive_group_parm": "groupname",
+      "vellumcloth": "/obj/xuezu_cloth/vellumcloth6"
+    },
+    "sleeve": {
+      "blast": "",
+      "blast_group_parm": "group",
+      "constraint_group": "",
+      "constraint_group_parm": "groupname",
+      "primitive_group": "",
+      "primitive_group_parm": "groupname",
+      "vellumcloth": ""
+    }
+  },
+  "solver_node": "/obj/xuezu_cloth/vellumsolver4",
+  "top_network": "/obj/xuezu_cloth/topnet1"
+}
