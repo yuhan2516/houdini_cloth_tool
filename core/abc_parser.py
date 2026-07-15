@@ -22,7 +22,10 @@ def parse_from_houdini_alembic_node(node_path):
     if node is None:
         return []
 
-    geometry = node.geometry()
+    try:
+        geometry = node.geometry()
+    except Exception:
+        return []
     if geometry is None:
         return []
 

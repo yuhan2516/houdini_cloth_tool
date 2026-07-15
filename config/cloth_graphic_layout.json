@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "zones": [
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_belts",
+      "image_aspect_ratio": 1.240981240981241,
+      "image_path": "C:/Users/dell/Documents/houdini20.5/scripts/houdini_cloth_tool/assets/cloth_graphics/part_belts_1784100660678.png",
+      "label": "belts",
+      "part": "belts",
+      "rect": [
+        0.06070000000000001,
+        0.14734507751937986,
+        0.1886,
+        0.15197651162790696
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_coat",
+      "image_aspect_ratio": 1.0872313527180784,
+      "image_path": "C:/Users/dell/Documents/houdini20.5/scripts/houdini_cloth_tool/assets/cloth_graphics/part_coat_1784100662304.png",
+      "label": "coat",
+      "part": "coat",
+      "rect": [
+        0.2907,
+        0.13659926356589147,
+        0.1886,
+        0.17346813953488371
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_huyao",
+      "image_aspect_ratio": 0.819047619047619,
+      "image_path": "C:/Users/dell/Documents/houdini20.5/scripts/houdini_cloth_tool/assets/cloth_graphics/part_huyao_1784100663981.png",
+      "label": "huyao",
+      "part": "huyao",
+      "rect": [
+        0.5207,
+        0.10819961240310079,
+        0.1886,
+        0.2302674418604651
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_pants",
+      "image_aspect_ratio": 0.819047619047619,
+      "image_path": "C:/Users/dell/Documents/houdini20.5/scripts/houdini_cloth_tool/assets/cloth_graphics/part_pants_1784100665704.png",
+      "label": "pants",
+      "part": "pants",
+      "rect": [
+        0.7507000000000001,
+        0.10819961240310079,
+        0.1886,
+        0.2302674418604651
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_pifeng",
+      "image_aspect_ratio": 1.1732605729877217,
+      "image_path": "C:/Users/dell/Documents/houdini20.5/scripts/houdini_cloth_tool/assets/cloth_graphics/part_pifeng_1784100667416.png",
+      "label": "pifeng",
+      "part": "pifeng",
+      "rect": [
+        0.06070000000000001,
+        0.42962569767441866,
+        0.1886,
+        0.16074860465116278
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_qunzi",
+      "image_aspect_ratio": 1.1451398135818909,
+      "image_path": "C:/Users/dell/Documents/houdini20.5/scripts/houdini_cloth_tool/assets/cloth_graphics/part_qunzi_1784100669212.png",
+      "label": "qunzi",
+      "part": "qunzi",
+      "rect": [
+        0.2907,
+        0.4276519767441861,
+        0.1886,
+        0.1646960465116279
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_scarf",
+      "image_aspect_ratio": 0.91005291005291,
+      "image_path": "C:/Users/dell/Documents/houdini20.5/scripts/houdini_cloth_tool/assets/cloth_graphics/part_scarf_1784100670891.png",
+      "label": "scarf",
+      "part": "scarf",
+      "rect": [
+        0.5207,
+        0.40637965116279073,
+        0.1886,
+        0.2072406976744186
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_shirt",
+      "image_aspect_ratio": 0.7333333333333333,
+      "image_path": "C:/Users/dell/Documents/houdini20.5/scripts/houdini_cloth_tool/assets/cloth_graphics/part_shirt_1784100672590.png",
+      "label": "shirt",
+      "part": "shirt",
+      "rect": [
+        0.758808888888889,
+        0.3924666666666667,
+        0.17238222222222221,
+        0.23506666666666667
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_skirt",
+      "image_aspect_ratio": 1.0872313527180784,
+      "image_path": "C:/Users/dell/Documents/houdini20.5/scripts/houdini_cloth_tool/assets/cloth_graphics/part_skirt_1784100674210.png",
+      "label": "skirt",
+      "part": "skirt",
+      "rect": [
+        0.06070000000000001,
+        0.7099325968992248,
+        0.1886,
+        0.17346813953488371
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_sleeve",
+      "image_aspect_ratio": 1.0872313527180784,
+      "image_path": "C:/Users/dell/Documents/houdini20.5/scripts/houdini_cloth_tool/assets/cloth_graphics/part_sleeve_1784100675874.png",
+      "label": "sleeve",
+      "part": "sleeve",
+      "rect": [
+        0.2907,
+        0.7099325968992248,
+        0.1886,
+        0.17346813953488371
+      ],
+      "shape": "image"
+    }
+  ]
+}

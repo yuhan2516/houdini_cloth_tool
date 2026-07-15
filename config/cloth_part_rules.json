@@ -1,14 +1,166 @@
 {
-  "collision": ["body", "head", "hand", "foot", "shoe", "collision", "collider"],
-  "output": ["render", "final", "out", "output"],
   "cloth_parts": {
-    "coat": ["coat", "jacket", "outer"],
-    "skirt": ["skirt"],
-    "shirt": ["shirt", "top", "blouse"],
-    "pants": ["pants", "trousers"],
-    "sleeve": ["sleeve"],
-    "belt": ["belt"],
-    "scarf": ["scarf"]
+    "coat": [
+      "coat",
+      "jacket",
+      "outer"
+    ],
+    "huyao": [
+      "belts"
+    ],
+    "pants": [
+      "pant"
+    ],
+    "pifeng": [
+      "sacaf"
+    ],
+    "qunzi": [
+      "skirt"
+    ],
+    "shirt": [
+      "shirt",
+      "top",
+      "blouse"
+    ],
+    "sleeve": [
+      "sleef"
+    ]
+  },
+  "collision": [
+    "body",
+    "head",
+    "hand",
+    "foot",
+    "shoe",
+    "collision",
+    "collider"
+  ],
+  "output": [
+    "render",
+    "final",
+    "out",
+    "output"
+  ],
+  "output_match_auto_disabled_parts": [
+    "/HanMing_01_Cloth_cfx_Grp/HanMing_01_wanshi_02_low_Geo",
+    "/HanMing_01_Cloth_cfx_Grp/HanMing_01_wanshi_01_low_Geo"
+  ],
+  "output_match_exclusions": [
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_bingdiao_Grp/HanMing_01_bingdiao_01_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_wanshi_01_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_bingdiao_Grp/HanMing_01_bingdiao_02_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_wanshi_01_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_bingdiao_Grp/HanMing_01_bingdiao_03_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_wanshi_01_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_bingdiao_Grp/HanMing_01_bingdiao_04_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_wanshi_01_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_bingdiao_Grp/HanMing_01_bingdiao_05_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_wanshi_01_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_bingdiao_Grp/HanMing_01_bingdiao_09_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_wanshi_01_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_bingye_Grp/HanMing_01_bingye_01_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_wanshi_01_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_bingye_Grp/HanMing_01_bingye_02_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_wanshi_01_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_jianjia_Grp/HanMing_01_jianjia_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_wanshi_01_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_paiodai_Grp/HanMing_01_houdai_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_wanshi_01_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_bingdiao_Grp/HanMing_01_bingdiao_02_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_xiayi_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_bingdiao_Grp/HanMing_01_bingdiao_03_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_xiayi_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_bingdiao_Grp/HanMing_01_bingdiao_04_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_xiayi_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_bingdiao_Grp/HanMing_01_bingdiao_05_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_xiayi_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_bingdiao_Grp/HanMing_01_bingdiao_06_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_xiayi_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_bingdiao_Grp/HanMing_01_bingdiao_01_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_wanshi_02_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_fadai_Grp/HanMing_01_fadai_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_wanshi_01_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_bingdiao_Grp/HanMing_01_bingdiao_06_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_wanshi_01_low_Geo"
+    },
+    {
+      "output": "/HanMing_01_cloth_Grp/HanMing_01_wanshi_Grp/HanMing_01_youwan_05_Geo",
+      "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_xiayi_low_Geo"
+    }
+  ],
+  "output_match_mode": "relaxed",
+  "output_match_overrides": {
+    "/HanMing_01_Cloth_cfx_Grp/HanMing_01_xiayi_low_Geo": [
+      "/HanMing_01_cloth_Grp/HanMing_01_wanshi_Grp/HanMing_01_youwan_06_Geo",
+      "/HanMing_01_cloth_Grp/HanMing_01_wanshi_Grp/HanMing_01_youwan_07_Geo",
+      "/HanMing_01_cloth_Grp/HanMing_01_wanshi_Grp/HanMing_01_youwan_08_Geo",
+      "/HanMing_01_cloth_Grp/HanMing_01_wanshi_Grp/HanMing_01_youwan_09_Geo"
+    ]
+  },
+  "output_match_rules": {
+    "ignored_prefixes": [
+      "output",
+      "out",
+      "render",
+      "final",
+      "target",
+      "deform"
+    ],
+    "regex_rules": [
+      {
+        "enabled": false,
+        "extract": true,
+        "group": 1,
+        "name": "example_extract_core_name",
+        "pattern": "^(.*?)(?:_(?:low|high|sdm|sim|cache|geo|mesh|model))*$",
+        "scope": "both",
+        "score": 2500
+      }
+    ],
+    "variant_suffixes": [
+      "low",
+      "high",
+      "sdm",
+      "sim",
+      "cache",
+      "geo",
+      "mesh",
+      "model"
+    ]
   }
 }
-
