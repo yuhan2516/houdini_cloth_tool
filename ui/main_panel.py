@@ -1480,6 +1480,14 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.btn_refresh_groups = QtWidgets.QPushButton("Refresh Groups")
         self.auto_classify_chk = QtWidgets.QCheckBox("Auto Classify")
         self.auto_classify_chk.setChecked(False)
+        self.btn_bind_scene_nodes = QtWidgets.QPushButton("Bind Scene")
+        self.btn_bind_scene_nodes.setToolTip(
+            "Write stable Cloth Tool role markers to the configured entry nodes in this HIP."
+        )
+        self.btn_auto_locate_scene_nodes = QtWidgets.QPushButton("Auto Locate")
+        self.btn_auto_locate_scene_nodes.setToolTip(
+            "Restore configured entry-node paths from Cloth Tool role markers in this HIP."
+        )
         self.btn_config_nodes = QtWidgets.QPushButton("Configure Nodes")
         self.btn_validate_nodes = QtWidgets.QPushButton("Validate Nodes")
         self.btn_build_hair_groups = QtWidgets.QPushButton("Build Hair Groups")
@@ -1503,21 +1511,23 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.abc_status_label.setWordWrap(True)
         self.abc_status_label.setStyleSheet("QLabel { color: #bbbbbb; }")
 
-        layout.addWidget(self.abc_path_edit, 0, 0, 1, 4)
-        layout.addWidget(self.btn_browse_abc, 0, 4)
-        layout.addWidget(self.btn_load_abc, 0, 5)
+        layout.addWidget(self.abc_path_edit, 0, 0, 1, 5)
+        layout.addWidget(self.btn_browse_abc, 0, 5)
+        layout.addWidget(self.btn_load_abc, 0, 6)
         layout.addWidget(self.btn_refresh_groups, 1, 0)
         layout.addWidget(self.auto_classify_chk, 1, 1)
         layout.addWidget(self.btn_build_hair_groups, 1, 2)
         layout.setColumnStretch(3, 1)
-        layout.addWidget(self.btn_config_nodes, 1, 4)
-        layout.addWidget(self.btn_validate_nodes, 1, 5)
+        layout.addWidget(self.btn_bind_scene_nodes, 1, 4)
+        layout.addWidget(self.btn_auto_locate_scene_nodes, 1, 5)
+        layout.addWidget(self.btn_config_nodes, 1, 6)
+        layout.addWidget(self.btn_validate_nodes, 1, 7)
         layout.addWidget(self.hair_separate_abc_chk, 2, 0)
         layout.addWidget(self.hair_abc_path_edit, 2, 1, 1, 2)
         layout.addWidget(self.btn_browse_hair_abc, 2, 3)
         layout.addWidget(self.btn_pick_hair_paths, 2, 4)
         layout.addWidget(self.hair_group_level_combo, 2, 5)
-        layout.addWidget(self.abc_status_label, 3, 0, 1, 6)
+        layout.addWidget(self.abc_status_label, 3, 0, 1, 8)
         return group
 
     def _build_classification_layout(self):
@@ -2039,6 +2049,8 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.btn_browse_abc.clicked.connect(self._on_browse_abc)
         self.btn_load_abc.clicked.connect(self._on_load_abc)
         self.btn_refresh_groups.clicked.connect(self._on_refresh_groups)
+        self.btn_bind_scene_nodes.clicked.connect(self._on_bind_scene_nodes)
+        self.btn_auto_locate_scene_nodes.clicked.connect(self._on_auto_locate_scene_nodes)
         self.btn_config_nodes.clicked.connect(self._on_config_nodes)
         self.btn_validate_nodes.clicked.connect(self._on_validate_nodes)
         self.btn_build_hair_groups.clicked.connect(self._on_build_hair_groups)
@@ -2878,8 +2890,18 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
                 return
         except RuntimeError:
             return
+        located = self.node_manager.auto_locate_scene_nodes()
+        self.node_config = self.node_manager.node_config
         self.node_manager.sync_existing_part_nodes_from_scene()
         self.node_config = self.node_manager.node_config
+        if located.get("updated"):
+            self._log("Auto-located {} scene node role(s).".format(
+                len(located["updated"])
+            ))
+        if located.get("ambiguous"):
+            self._log("Ambiguous scene roles need Bind Scene: {}".format(
+                ", ".join(sorted(located["ambiguous"]))
+            ))
         scene_state = self.node_manager.load_tool_state_from_scene()
         if scene_state:
             self._apply_scene_tool_state(scene_state)
@@ -3009,6 +3031,43 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             return
         for key, path in missing:
             self._log("Missing node: {} -> {}".format(key, path))
+
+    def _on_bind_scene_nodes(self):
+        result = self.node_manager.bind_scene_node_roles()
+        self.node_config = self.node_manager.node_config
+        self.node_manager.sync_existing_part_nodes_from_scene()
+        saved_state = self.node_manager.save_tool_state_to_scene(
+            self._current_scene_tool_state()
+        )
+        bound = result.get("bound", {})
+        missing = result.get("missing", [])
+        self._log("Bound {} scene node role(s) into this HIP{}.".format(
+            len(bound),
+            " and saved tool state" if saved_state else ""
+        ))
+        if missing:
+            self._log("Bind skipped missing configured roles: {}".format(
+                ", ".join(missing)
+            ))
+        if result.get("cleared"):
+            self._log("Rebound stale role marker(s): {}".format(
+                ", ".join(sorted(set(result["cleared"])))
+            ))
+
+    def _on_auto_locate_scene_nodes(self):
+        result = self.node_manager.auto_locate_scene_nodes()
+        self.node_config = self.node_manager.node_config
+        updated = result.get("updated", {})
+        if updated:
+            self._log("Auto-located {} scene node role(s).".format(len(updated)))
+        else:
+            self._log("No scene node paths needed updating from role markers.")
+        if result.get("ambiguous"):
+            self._log("Ambiguous roles require Bind Scene: {}".format(
+                ", ".join(sorted(result["ambiguous"]))
+            ))
+        self._restore_assignment_state_from_houdini()
+        self._on_validate_nodes()
 
     def _update_hair_abc_controls(self):
         separate = bool(getattr(self, "hair_separate_abc_chk", None)
@@ -3276,8 +3335,12 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self._log("Opened node path configuration. Select nodes in Houdini, then click Pick.")
 
     def _on_node_config_dialog_saved(self, dialog):
-        self._apply_node_config(dialog.node_config, save=True)
-        self._log("Saved node path configuration.")
+        # Node picks describe this HIP.  Bind them immediately to the scene
+        # instead of replacing the reusable JSON template with one scene's
+        # absolute paths.
+        self._apply_node_config(dialog.node_config, save=False)
+        self._on_bind_scene_nodes()
+        self._log("Saved current-scene node bindings; JSON template unchanged.")
         self._on_validate_nodes()
 
     def _apply_node_config(self, node_config, save=False):
@@ -3453,7 +3516,8 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
 
     def _save_part_configs(self):
         config.save_json(config.config_path("cloth_part_rules.json"), self.rules)
-        config.save_json(config.config_path("node_paths.json"), self.node_config)
+        if not self.node_manager.has_scene_role_bindings():
+            config.save_json(config.config_path("node_paths.json"), self.node_config)
         self.node_manager.save_tool_state_to_scene(self._current_scene_tool_state())
 
     def _rename_cloth_graphic_part(self, old_name, new_name):
@@ -3499,7 +3563,8 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
     def _sync_node_config_from_manager(self, save=True):
         self.node_config = self.node_manager.node_config
         if save:
-            config.save_json(config.config_path("node_paths.json"), self.node_config)
+            if not self.node_manager.has_scene_role_bindings():
+                config.save_json(config.config_path("node_paths.json"), self.node_config)
             self.node_manager.save_tool_state_to_scene(self._current_scene_tool_state())
         self._refresh_node_flow_table()
 

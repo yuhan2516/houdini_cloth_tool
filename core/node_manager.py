@@ -22,6 +22,28 @@ from .output_matcher import OutputMatcher
 
 class NodeManager(object):
     STATE_USER_DATA_KEY = "houdini_cloth_tool_state"
+    ROLE_USER_DATA_KEY = "houdini_cloth_tool_roles"
+    # These are the only externally authored entry nodes that need a stable
+    # identity across a HIP rename or network move.  Generated part nodes are
+    # recovered from cloth_parts_root by their managed naming convention.
+    SCENE_ROLE_BINDINGS = (
+        ("full_abc", ("alembic_node",)),
+        ("full_abc_display", ("alembic_display",)),
+        ("collision_abc", ("abc_groups", "collision", "alembic")),
+        ("collision_display", ("abc_groups", "collision", "display")),
+        ("cloth_abc", ("abc_groups", "cloth", "alembic")),
+        ("cloth_display", ("abc_groups", "cloth", "display")),
+        ("output_abc", ("abc_groups", "output", "alembic")),
+        ("output_display", ("abc_groups", "output", "display")),
+        ("cloth_parts_root", ("cloth_parts_root",)),
+        ("solver", ("solver_node",)),
+        ("top_network", ("top_network",)),
+        ("warp_dynamic_source", ("warp_dynamic_source",)),
+        ("warp_output_source", ("warp_output_source",)),
+        ("hair_abc", ("hair_abc_node",)),
+        ("hair_display", ("hair_display_node",)),
+        ("hair_root", ("hair_root",)),
+    )
 
     def __init__(self, node_config=None):
         self.node_config = node_config or {}
@@ -53,6 +75,148 @@ class NodeManager(object):
             return node
         except Exception:
             return None
+
+    def bind_scene_node_roles(self):
+        """Persist configured entry-node roles on nodes in the current HIP.
+
+        Rebinding a role removes that role from any old node first, so copied
+        or reconfigured networks do not leave ambiguous role markers behind.
+        This intentionally updates node user data only; node_paths.json remains
+        a reusable template rather than scene-specific deployment state.
+        """
+        result = {"bound": {}, "missing": [], "cleared": []}
+        if hou is None:
+            return result
+        existing = self._scene_role_nodes()
+        for role, key_path in self.SCENE_ROLE_BINDINGS:
+            configured_path = self._get_config_path(key_path)
+            node = self.get_node(configured_path)
+            if node is None:
+                result["missing"].append(role)
+                continue
+            for old_node in existing.get(role, []):
+                if old_node.path() == node.path():
+                    continue
+                roles = self._node_roles(old_node)
+                if role in roles:
+                    roles.remove(role)
+                    self._set_node_roles(old_node, roles)
+                    result["cleared"].append(role)
+            roles = self._node_roles(node)
+            if role not in roles:
+                roles.append(role)
+                self._set_node_roles(node, roles)
+            result["bound"][role] = node.path()
+        return result
+
+    def auto_locate_scene_nodes(self):
+        """Restore configured entry paths from role tags stored in the HIP.
+
+        A role is adopted only when it has a single candidate, or when the
+        configured path is one of the candidates.  Ambiguous copied tags are
+        reported without guessing, leaving the artist in control.
+        """
+        result = {"updated": {}, "unchanged": {}, "ambiguous": {}, "missing": []}
+        if hou is None:
+            return result
+        tagged_nodes = self._scene_role_nodes()
+        for role, key_path in self.SCENE_ROLE_BINDINGS:
+            candidates = tagged_nodes.get(role, [])
+            configured_path = self._get_config_path(key_path)
+            configured_node = self.get_node(configured_path)
+            selected = None
+            if configured_node is not None:
+                for candidate in candidates:
+                    if candidate.path() == configured_node.path():
+                        selected = configured_node
+                        break
+            if selected is None and len(candidates) == 1:
+                selected = candidates[0]
+            if selected is None:
+                if len(candidates) > 1:
+                    result["ambiguous"][role] = sorted(node.path() for node in candidates)
+                elif not candidates:
+                    result["missing"].append(role)
+                continue
+            selected_path = selected.path()
+            if selected_path == configured_path:
+                result["unchanged"][role] = selected_path
+            else:
+                self._set_config_path(key_path, selected_path)
+                result["updated"][role] = selected_path
+        return result
+
+    def has_scene_role_bindings(self):
+        """Whether this HIP owns role-tagged entry nodes for scene-local paths."""
+        # This is called by ordinary save/build actions, so avoid a full scene
+        # traversal here.  Auto Locate performs that traversal once when the
+        # panel opens or the artist requests it.
+        for role, key_path in self.SCENE_ROLE_BINDINGS:
+            node = self.get_node(self._get_config_path(key_path))
+            if node is not None and role in self._node_roles(node):
+                return True
+        return False
+
+    def _get_config_path(self, key_path):
+        value = self.node_config
+        for key in key_path:
+            if not isinstance(value, dict):
+                return ""
+            value = value.get(key, "")
+        return value if isinstance(value, str) else ""
+
+    def _set_config_path(self, key_path, node_path):
+        target = self.node_config
+        for key in key_path[:-1]:
+            target = target.setdefault(key, {})
+        target[key_path[-1]] = node_path
+
+    def _scene_role_nodes(self):
+        result = {}
+        if hou is None:
+            return result
+        root = self.get_node("/")
+        if root is None:
+            return result
+        nodes = [root]
+        try:
+            nodes.extend(root.allSubChildren())
+        except Exception:
+            pass
+        for node in nodes:
+            for role in self._node_roles(node):
+                result.setdefault(role, []).append(node)
+        return result
+
+    def _node_roles(self, node):
+        if node is None:
+            return []
+        try:
+            payload = node.userData(self.ROLE_USER_DATA_KEY)
+        except Exception:
+            payload = ""
+        if not payload:
+            return []
+        try:
+            roles = json.loads(payload)
+        except Exception:
+            roles = [payload]
+        if not isinstance(roles, (list, tuple)):
+            roles = [roles]
+        return sorted(set(str(role) for role in roles if role))
+
+    def _set_node_roles(self, node, roles):
+        if node is None:
+            return False
+        normalized = sorted(set(str(role) for role in roles if role))
+        try:
+            if normalized:
+                node.setUserData(self.ROLE_USER_DATA_KEY, json.dumps(normalized))
+            else:
+                node.destroyUserData(self.ROLE_USER_DATA_KEY)
+            return True
+        except Exception:
+            return False
 
     def validate_required_nodes(self):
         missing = []
@@ -1441,7 +1605,10 @@ class NodeManager(object):
         """Populate node_config part paths from existing standard-named Houdini nodes."""
         if hou is None:
             return {}
-        root = self.ensure_cloth_parts_root_node()
+        # Scene restore must never create a configured root just because a
+        # template path does not exist in this HIP.  Creation remains owned by
+        # explicit Build actions.
+        root = self.get_node(self.get_cloth_parts_root_path())
         parent = root.parent() if root is not None else self._part_network_parent()
         if parent is None:
             return {}
@@ -1476,7 +1643,9 @@ class NodeManager(object):
         return parts
 
     def save_tool_state_to_scene(self, state):
-        node = self.ensure_cloth_parts_root_node() or self._part_network_parent()
+        # Persist only on an existing scene node.  Saving interaction state is
+        # not allowed to create geometry/network nodes as a side effect.
+        node = self.get_node(self.get_cloth_parts_root_path()) or self._part_network_parent()
         if node is None:
             return False
         try:

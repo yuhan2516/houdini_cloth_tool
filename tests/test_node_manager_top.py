@@ -29,6 +29,72 @@ class NodeManagerTopTests(unittest.TestCase):
             "/obj/collision_abc"
         )
 
+    def test_scene_role_binding_recovers_renamed_entry_nodes(self):
+        obj = hou.node("/obj")
+        geo = obj.createNode("geo", "cloth_tool_role_binding_test_geo")
+        try:
+            full_abc = geo.createNode("null", "full_abc")
+            collision_abc = geo.createNode("null", "collision_abc")
+            cloth_abc = geo.createNode("null", "cloth_abc")
+            output_abc = geo.createNode("null", "output_abc")
+            cloth_root = geo.createNode("null", "cloth_root")
+            warp_output = geo.createNode("null", "warp_output")
+            vellum_output = geo.createNode("null", "vellum_output")
+            manager = NodeManager({
+                "alembic_node": full_abc.path(),
+                "alembic_display": full_abc.path(),
+                "cloth_parts_root": cloth_root.path(),
+                "warp_output_source": warp_output.path(),
+                "warp_dynamic_source": vellum_output.path(),
+                "abc_groups": {
+                    "collision": {
+                        "alembic": collision_abc.path(),
+                        "display": collision_abc.path(),
+                    },
+                    "cloth": {
+                        "alembic": cloth_abc.path(),
+                        "display": cloth_abc.path(),
+                    },
+                    "output": {
+                        "alembic": output_abc.path(),
+                        "display": output_abc.path(),
+                    },
+                },
+            })
+
+            bound = manager.bind_scene_node_roles()
+            self.assertIn("full_abc", bound["bound"])
+            self.assertIn("cloth_parts_root", bound["bound"])
+            self.assertIn("full_abc", manager._node_roles(full_abc))
+            self.assertIn("full_abc_display", manager._node_roles(full_abc))
+            self.assertTrue(manager.has_scene_role_bindings())
+
+            full_abc.setName("full_abc_moved", unique_name=True)
+            cloth_root.setName("cloth_root_moved", unique_name=True)
+            manager.node_config["alembic_node"] = "/obj/missing_full_abc"
+            manager.node_config["alembic_display"] = "/obj/missing_full_abc_display"
+            manager.node_config["cloth_parts_root"] = "/obj/missing_cloth_root"
+
+            located = manager.auto_locate_scene_nodes()
+            self.assertEqual(manager.node_config["alembic_node"], full_abc.path())
+            self.assertEqual(manager.node_config["alembic_display"], full_abc.path())
+            self.assertEqual(manager.node_config["cloth_parts_root"], cloth_root.path())
+            self.assertIn("full_abc", located["updated"])
+            self.assertIn("cloth_parts_root", located["updated"])
+        finally:
+            geo.destroy()
+
+    def test_scene_sync_does_not_create_missing_cloth_root(self):
+        obj = hou.node("/obj")
+        geo = obj.createNode("geo", "cloth_tool_no_implicit_root_test_geo")
+        try:
+            missing_root_path = geo.path() + "/not_created_by_sync"
+            manager = NodeManager({"cloth_parts_root": missing_root_path})
+            self.assertEqual(manager.sync_existing_part_nodes_from_scene(), {})
+            self.assertIsNone(hou.node(missing_root_path))
+        finally:
+            geo.destroy()
+
     def test_abc_display_node_prefers_display_path(self):
         manager = NodeManager({
             "alembic_node": "/obj/full_abc",
