@@ -2231,6 +2231,7 @@ class NodeManager(object):
             parm_tuple = parm.tuple() if parm is not None else None
         if parm_tuple is None:
             return False
+        geometry_type = self._group_parm_geometry_type(node)
         try:
             node.setCurrent(True, clear_all_selected=True)
         except Exception:
@@ -2242,7 +2243,7 @@ class NodeManager(object):
         kwargs = {
             "node": node,
             "parmtuple": parm_tuple,
-            "geometrytype": node.parmTuple("grouptype") or (hou.geometryType.Points,),
+            "geometrytype": geometry_type,
             "inputindex": 0,
         }
         ordered = node.parm("ordered")
@@ -2256,6 +2257,30 @@ class NodeManager(object):
             return True
         except Exception:
             return False
+
+    def _group_parm_geometry_type(self, node):
+        """Translate a Group Create menu token into soputils' geometry enum."""
+        default = hou.geometryType.Primitives
+        if node is None:
+            return default
+        try:
+            parm = node.parm("grouptype")
+            token = parm.evalAsString().strip().lower() if parm is not None else ""
+        except Exception:
+            token = ""
+        mapping = {
+            "point": hou.geometryType.Points,
+            "points": hou.geometryType.Points,
+            "primitive": hou.geometryType.Primitives,
+            "primitives": hou.geometryType.Primitives,
+            "prim": hou.geometryType.Primitives,
+            "prims": hou.geometryType.Primitives,
+            "edge": hou.geometryType.Edges,
+            "edges": hou.geometryType.Edges,
+            "vertex": hou.geometryType.Vertices,
+            "vertices": hou.geometryType.Vertices,
+        }
+        return mapping.get(token, default)
 
     def current_selected_node_path(self):
         if hou is None:

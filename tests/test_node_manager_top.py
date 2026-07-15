@@ -200,9 +200,17 @@ class NodeManagerTopTests(unittest.TestCase):
             self.assertEqual(primitive_group.parm("groupname").eval(), "yifu_coat")
             self.assertEqual(primitive_group.parm("basegroup").eval(), "")
             self.assertEqual(primitive_group.parm("grouptype").evalAsString(), "primitive")
+            self.assertEqual(
+                manager._group_parm_geometry_type(primitive_group),
+                hou.geometryType.Primitives
+            )
             self.assertEqual(constraint_group.parm("groupname").eval(), "pin_coat")
             self.assertEqual(constraint_group.parm("basegroup").eval(), "")
             self.assertEqual(constraint_group.parm("grouptype").evalAsString(), "point")
+            self.assertEqual(
+                manager._group_parm_geometry_type(constraint_group),
+                hou.geometryType.Points
+            )
             constraint_group.parm("basegroup").set("0 1 2")
             manager.ensure_part_flow_nodes("coat")
             self.assertEqual(constraint_group.parm("basegroup").eval(), "0 1 2")

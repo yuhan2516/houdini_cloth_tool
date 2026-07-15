@@ -32,10 +32,11 @@ class HoudiniParmEditor(QtWidgets.QScrollArea):
         self._layout.addStretch()
         self.setWidget(self._content)
 
-        self._timer = QtCore.QTimer(self)
-        self._timer.setInterval(500)
-        self._timer.timeout.connect(self.refresh_values)
-        self._timer.start()
+        # Do not poll Houdini parameters from a Qt timer.  A multi-part editor
+        # can otherwise evaluate dozens of parms twice per second while the
+        # artist is navigating or cooking a scene.  The owner refreshes this
+        # editor when the selected nodes change, and exposes an explicit
+        # refresh action for values edited outside this panel.
 
     def set_node(self, node):
         node = self._validated_node(node)
@@ -65,7 +66,8 @@ class HoudiniParmEditor(QtWidgets.QScrollArea):
         return self._node
 
     def stop(self):
-        self._timer.stop()
+        """Compatibility hook for the panel close event; no timer is owned."""
+        return None
 
     def refresh_values(self):
         for binding in self._bindings:

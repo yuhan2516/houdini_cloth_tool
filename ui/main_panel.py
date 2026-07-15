@@ -31,6 +31,39 @@ except NameError:
     string_types = (str,)
 
 
+def _resolve_graphic_image_path(image_path):
+    """Resolve a layout image path without requiring a machine-specific path."""
+    path = str(image_path or "").strip()
+    if not path:
+        return ""
+    if os.path.isabs(path):
+        return os.path.normpath(path)
+    return os.path.normpath(os.path.join(config.PACKAGE_DIR, path))
+
+
+def _portable_graphic_image_path(image_path):
+    """Store package-owned graphic assets relative to the tool package."""
+    resolved = _resolve_graphic_image_path(image_path)
+    if not resolved:
+        return ""
+    try:
+        relative = os.path.relpath(resolved, config.PACKAGE_DIR)
+    except ValueError:
+        return resolved.replace("\\", "/")
+    if relative == os.pardir or relative.startswith(os.pardir + os.sep):
+        return resolved.replace("\\", "/")
+    return relative.replace("\\", "/")
+
+
+def _portable_graphic_zones(zones):
+    """Copy zones and normalize only their serialised image references."""
+    result = copy.deepcopy(zones or [])
+    for zone in result:
+        if zone.get("image_path"):
+            zone["image_path"] = _portable_graphic_image_path(zone["image_path"])
+    return result
+
+
 class ClothPartMapWidget(QtWidgets.QWidget):
     partSelected = QtCore.Signal(str)
     zoneSelected = QtCore.Signal(str)
@@ -132,14 +165,14 @@ class ClothPartMapWidget(QtWidgets.QWidget):
 
     def _zone_hit_rect(self, zone):
         if zone.get("shape") == "image" and zone.get("image_path"):
-            pixmap = QtGui.QPixmap(zone.get("image_path"))
+            pixmap = QtGui.QPixmap(_resolve_graphic_image_path(zone.get("image_path")))
             return self._image_target_rect(zone["rect"], pixmap, zone.get("image_aspect_ratio"))
         return zone["rect"]
 
     def _zone_contains_point(self, zone, point):
         if zone.get("shape") != "image" or not zone.get("image_path"):
             return zone["rect"].contains(point)
-        pixmap = QtGui.QPixmap(zone.get("image_path"))
+        pixmap = QtGui.QPixmap(_resolve_graphic_image_path(zone.get("image_path")))
         target_rect = self._image_target_rect(zone["rect"], pixmap, zone.get("image_aspect_ratio"))
         if pixmap.isNull() or not target_rect.contains(point):
             return False
@@ -216,7 +249,7 @@ class ClothPartMapWidget(QtWidgets.QWidget):
         shape = zone.get("shape", "rounded")
         image_path = zone.get("image_path", "")
         if shape == "image" and image_path:
-            pixmap = QtGui.QPixmap(image_path)
+            pixmap = QtGui.QPixmap(_resolve_graphic_image_path(image_path))
             if not pixmap.isNull():
                 target_rect = self._image_target_rect(rect, pixmap, zone.get("image_aspect_ratio"))
                 painter.drawPixmap(target_rect, pixmap)
@@ -1197,12 +1230,22 @@ class ClothGraphicEditorDialog(QtWidgets.QDialog):
             return QtGui.QPixmap()
         candidate_paths = [output_path]
         candidate_paths.extend(sorted(glob.glob(base + "*.png")))
-        for path in candidate_paths:
-            if os.path.exists(path):
-                pixmap = QtGui.QPixmap(path)
-                if not pixmap.isNull():
-                    return pixmap
-        return QtGui.QPixmap()
+        try:
+            for path in candidate_paths:
+                if os.path.exists(path):
+                    pixmap = QtGui.QPixmap(path)
+                    if not pixmap.isNull():
+                        # Detach from the on-disk file before deleting the
+                        # single-use flipbook capture below.
+                        return pixmap.copy()
+            return QtGui.QPixmap()
+        finally:
+            for path in set(candidate_paths):
+                try:
+                    if os.path.exists(path):
+                        os.remove(path)
+                except OSError:
+                    pass
 
     def _save_graphic_pixmap(self, pixmap):
         if pixmap.isNull():
@@ -1302,6 +1345,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             "zones",
             ClothPartMapWidget.default_layout_zones()
         )
+        self.cloth_graphic_zones = _portable_graphic_zones(self.cloth_graphic_zones)
         self.cloth_graphic_panel = None
 
         self.data = ClothAssetData()
@@ -1358,6 +1402,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self._output_match_preview_dirty = True
         self._last_matched_output_status = []
         self.node_config_dialog = None
+        self._restore_state_scheduled = False
 
         self._build_ui()
         self._connect_signals()
@@ -1367,7 +1412,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self._sync_cloth_graphic_widgets()
         self._refresh_node_flow_table()
         self._last_houdini_groups = None
-        QtCore.QTimer.singleShot(250, self._restore_assignment_state_from_houdini)
+        self._schedule_assignment_restore()
         self._update_assignment_status()
         self.group_sync_timer = None
         self.cook_monitor_timer = QtCore.QTimer(self)
@@ -1376,7 +1421,18 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
 
     def showEvent(self, event):
         super(HoudiniClothToolPanel, self).showEvent(event)
-        QtCore.QTimer.singleShot(250, self._restore_assignment_state_from_houdini)
+        self._schedule_assignment_restore()
+
+    def _schedule_assignment_restore(self):
+        """Defer one scene restore without scheduling a duplicate on first show."""
+        if self._restore_state_scheduled:
+            return
+        self._restore_state_scheduled = True
+        QtCore.QTimer.singleShot(250, self._run_scheduled_assignment_restore)
+
+    def _run_scheduled_assignment_restore(self):
+        self._restore_state_scheduled = False
+        self._restore_assignment_state_from_houdini()
 
     def _build_ui(self):
         main_layout = QtWidgets.QVBoxLayout(self)
@@ -1616,9 +1672,11 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.btn_apply_preset = QtWidgets.QPushButton("Apply Preset To Active Part")
         self.btn_save_preset = QtWidgets.QPushButton("Save Active Node As Preset")
         self.btn_apply_all_params = QtWidgets.QPushButton("Copy Mapped Parameters To All Parts")
+        self.btn_refresh_native_parameters = QtWidgets.QPushButton("Refresh Vellum Values")
         toolbar.addWidget(self.preset_combo, 1)
         toolbar.addWidget(self.btn_apply_preset)
         toolbar.addWidget(self.btn_save_preset)
+        toolbar.addWidget(self.btn_refresh_native_parameters)
         toolbar.addStretch()
         toolbar.addWidget(self.btn_apply_all_params)
         layout.addLayout(toolbar)
@@ -1716,6 +1774,13 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             self.dynamic_parm_editor.set_nodes(node_items)
         else:
             self.dynamic_parm_editor.set_node(None)
+
+    def _on_refresh_native_parameters(self):
+        """Refresh values after manual edits in Houdini without background polling."""
+        self._refresh_native_parm_nodes()
+        if hasattr(self, "dynamic_parm_editor"):
+            self.dynamic_parm_editor.refresh_values()
+        self._log("Refreshed visible Vellum parameter values.")
 
     def _validated_houdini_node(self, node):
         if node is None:
@@ -2011,6 +2076,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.btn_apply_preset.clicked.connect(self._on_apply_preset)
         self.btn_save_preset.clicked.connect(self._on_save_preset)
         self.btn_apply_all_params.clicked.connect(self._on_apply_all_params)
+        self.btn_refresh_native_parameters.clicked.connect(self._on_refresh_native_parameters)
         self.btn_ensure_node_flow.clicked.connect(self._on_ensure_node_flow)
         self.btn_refresh_node_flow.clicked.connect(self._refresh_node_flow_table)
         self.attach_constraint_chk.toggled.connect(self._on_attach_constraint_toggled)
@@ -2193,15 +2259,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         if dialog.exec_() != QtWidgets.QDialog.Accepted:
             return
         self.cloth_graphic_zones = dialog.result_zones()
-        self.cloth_graphic_config = {
-            "version": 1,
-            "zones": self.cloth_graphic_zones,
-        }
-        config.save_json(
-            config.config_path("cloth_graphic_layout.json"),
-            self.cloth_graphic_config
-        )
-        self._sync_cloth_graphic_widgets()
+        self._save_cloth_graphic_layout()
         self._log("Saved cloth graphic layout.")
 
     def _on_open_cloth_graphic_panel(self):
@@ -2446,8 +2504,9 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             path = dialog_helper._save_graphic_pixmap(pixmap)
             if not path:
                 return ""
-            folder = os.path.dirname(path)
-            ext = os.path.splitext(path)[1] or ".png"
+            resolved_path = _resolve_graphic_image_path(path)
+            folder = os.path.dirname(resolved_path)
+            ext = os.path.splitext(resolved_path)[1] or ".png"
             target = os.path.join(
                 folder,
                 "{}_{}.png".format(
@@ -2456,10 +2515,10 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
                 )
             ).replace("\\", "/")
             try:
-                os.replace(path, target)
+                os.replace(resolved_path, target)
                 return target
             except Exception:
-                return path
+                return resolved_path
         finally:
             dialog_helper.deleteLater()
 
@@ -3417,6 +3476,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             self._save_cloth_graphic_layout()
 
     def _save_cloth_graphic_layout(self):
+        self.cloth_graphic_zones = _portable_graphic_zones(self.cloth_graphic_zones)
         self.cloth_graphic_config = {
             "version": 1,
             "zones": self.cloth_graphic_zones,

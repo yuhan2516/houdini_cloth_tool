@@ -100,6 +100,12 @@ class OutputMatcher(object):
         disabled_part_keys = self.normalized_disabled_parts(disabled_parts)
         pairs = []
         used_outputs = set()
+
+        # Manual overrides are authoritative and may intentionally contain
+        # more than one output.  Automatic matching remains one-to-one: its
+        # candidates are selected globally by score below so an early weak
+        # relaxed match cannot consume a later exact/suffix match.
+        manual_part_paths = set()
         for part_path in parts:
             override_outputs = self.normalized_override_outputs(overrides.get(part_path, ""))
             if override_outputs:
@@ -116,10 +122,14 @@ class OutputMatcher(object):
                     pairs.append(pair)
                     used_outputs.add(pair["output"])
                 if manual_pairs:
-                    continue
+                    manual_part_paths.add(part_path)
+
+        candidates = []
+        for part_path in parts:
+            if part_path in manual_part_paths:
+                continue
             if part_path in excluded_parts or self.is_part_disabled(part_path, disabled_part_keys):
                 continue
-            best = None
             for output_path in outputs:
                 if output_path in used_outputs:
                     continue
@@ -132,17 +142,23 @@ class OutputMatcher(object):
                 )
                 if score <= 0:
                     continue
-                if best is None or score > best["score"] or (
-                        score == best["score"] and output_path < best["output"]):
-                    best = {
-                        "part": part_path,
-                        "output": output_path,
-                        "score": score,
-                        "rule": rule_name,
-                    }
-            if best is not None:
-                pairs.append(best)
-                used_outputs.add(best["output"])
+                candidates.append({
+                    "part": part_path,
+                    "output": output_path,
+                    "score": score,
+                    "rule": rule_name,
+                })
+
+        used_parts = set(manual_part_paths)
+        for candidate in sorted(
+                candidates,
+                key=lambda item: (-item["score"], item["part"], item["output"])
+        ):
+            if candidate["part"] in used_parts or candidate["output"] in used_outputs:
+                continue
+            pairs.append(candidate)
+            used_parts.add(candidate["part"])
+            used_outputs.add(candidate["output"])
         pairs.sort(key=lambda item: (-item["score"], item["part"], item["output"]))
         return pairs
 
