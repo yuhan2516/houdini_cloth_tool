@@ -1,27 +1,34 @@
 {
   "abc_groups": {
     "cloth": {
-      "alembic": "/obj/xuezu/alembic42",
-      "display": "/obj/xuezu/yifu",
+      "alembic": "/obj/HanMing/alembic42",
+      "display": "/obj/HanMing/yifu",
       "file_parm": "fileName",
       "object_path_parm": "objectPath"
     },
     "collision": {
-      "alembic": "/obj/xuezu/alembic40",
-      "display": "/obj/xuezu/col",
+      "alembic": "/obj/HanMing/alembic40",
+      "display": "/obj/HanMing/col",
       "file_parm": "fileName",
       "object_path_parm": "objectPath"
     },
     "output": {
-      "alembic": "/obj/xuezu/alembic41",
-      "display": "/obj/xuezu/warp",
+      "alembic": "/obj/HanMing/alembic41",
+      "display": "/obj/HanMing/warp",
       "file_parm": "fileName",
       "object_path_parm": "objectPath"
     }
   },
-  "alembic_display": "/obj/xuezu/full_abc",
-  "alembic_node": "/obj/xuezu/full_abc",
-  "cloth_parts_root": "/obj/xuezu_cloth/cloth_out",
+  "alembic_display": "/obj/HanMing/full_abc",
+  "alembic_node": "/obj/HanMing/full_abc",
+  "centriod_out": "",
+  "collision_vlp_trans": "/obj/HanMing_cloth/vlp_trans4",
+  "collision_filecache": "/obj/HanMing_cloth/filecache_outcol",
+  "collision_out": "/obj/HanMing_cloth/col_out",
+  "cloth_parts_root": "/obj/HanMing_cloth/cloth_out",
+  "flow": {
+    "vlp_trans": {}
+  },
   "hair": {
     "abc_node": "/obj/xuezu/alembic27",
     "abc_path": "Y:/Project/WFOJTV_S6/Animation/EP273/EP273_SC004_271A/Simulation/outabc/HanMing_01_body.abc",
@@ -4321,11 +4328,11 @@
       "/HanMing_01_Hair_follicle/HanMing_01_Hair_09_follicle/follicle1398/xgGuide2135_tempCurve"
     ]
   },
-  "hair_abc_node": "/obj/xuezu/alembic27",
+  "hair_abc_node": "/obj/HanMing/alembic27",
   "hair_abc_path": "",
-  "hair_display_node": "/obj/xuezu/hair",
+  "hair_display_node": "/obj/HanMing/hair",
   "hair_group_level": "grandparent",
-  "hair_root": "/obj/xuezu_hair/hair_out",
+  "hair_root": "/obj/HanMing_hair/hair_out",
   "hair_selected_paths": [
     "/HanMing_01_Hair_follicle",
     "/HanMing_01_Hair_follicle/HanMing_01_Hair_01_follicle",
@@ -7132,19 +7139,23 @@
   ],
   "hair_use_separate_abc": false,
   "parts": {
-    "belts": {
-      "attribute_paint": "/obj/xuezu_cloth/attribpaint_belts",
+    "chenyi": {
+      "attribute_paint": "/obj/HanMing_cloth/attribpaint_chenyi",
       "attribute_paint_name_parm": "attribname1",
-      "attribute_wrangle": "/obj/xuezu_cloth/attribwrangle_belts",
+      "attribute_wrangle": "/obj/HanMing_cloth/attribwrangle_chenyi",
       "attribute_wrangle_group_parm": "group",
-      "blast": "/obj/xuezu_cloth/blast_belts",
+      "blast": "/obj/HanMing_cloth/blast_chenyi",
       "blast_group_parm": "group",
-      "constraint_group": "/obj/xuezu_cloth/point_constraint_belts",
+      "cloth_cache": "/obj/HanMing_cloth/chenyi_clothout",
+      "constraint_group": "/obj/HanMing_cloth/point_constraint_chenyi",
       "constraint_group_base_parm": "basegroup",
       "constraint_group_parm": "groupname",
       "constraint_group_type_parm": "grouptype",
-      "display_null": "/obj/xuezu_cloth/null_belts",
+      "display_null": "/obj/HanMing_cloth/null_chenyi",
       "flow": {
+        "cloth_cache": {
+          "enabled": true
+        },
         "point_velocity": {
           "enabled": true
         },
@@ -7167,48 +7178,39 @@
           "enabled": true
         }
       },
-      "network_box": "box_belts",
-      "point_velocity": "/obj/xuezu_cloth/pointvelocity_belts",
-      "primitive_group": "/obj/xuezu_cloth/primitive_belts",
+      "network_box": "box_chenyi",
+      "output_blast": "",
+      "point_velocity": "/obj/HanMing_cloth/pointvelocity_chenyi",
+      "primitive_group": "/obj/HanMing_cloth/primitive_chenyi",
       "primitive_group_base_parm": "basegroup",
       "primitive_group_parm": "groupname",
       "primitive_group_type_parm": "grouptype",
-      "time_blend": "/obj/xuezu_cloth/retime_belts",
-      "vellumcloth": "/obj/xuezu_cloth/vellumcloth_belts",
-      "vellumconstraint_attach": "/obj/xuezu_cloth/vellumconstraint_attachtogeometry_belts",
-      "vellumconstraint_pin": "/obj/xuezu_cloth/vellumconstraint_pintotarget_belts",
-      "vellumpack": "/obj/xuezu_cloth/vellumpack_belts",
-      "vlp_trans": "/obj/xuezu_cloth/vlp_trans_belts"
+      "time_blend": "/obj/HanMing_cloth/retime_chenyi",
+      "vellumcloth": "/obj/HanMing_cloth/vellumcloth_chenyi",
+      "vellumconstraint_attach": "/obj/HanMing_cloth/vellumconstraint_attachtogeometry_chenyi",
+      "vellumconstraint_pin": "/obj/HanMing_cloth/vellumconstraint_pintotarget_chenyi",
+      "vellumpack": "/obj/HanMing_cloth/vellumpack_chenyi",
+      "vlp_trans": "/obj/HanMing_cloth/vlp_trans_chenyi",
+      "vlp_warp": ""
     },
-    "coat": {
-      "attribute_paint": "/obj/xuezu_cloth/attribpaint_coat",
+    "kuzi": {
+      "attribute_paint": "/obj/HanMing_cloth/attribpaint_kuzi",
       "attribute_paint_name_parm": "attribname1",
-      "attribute_wrangle": "/obj/xuezu_cloth/attribwrangle_coat",
+      "attribute_wrangle": "/obj/HanMing_cloth/attribwrangle_kuzi",
       "attribute_wrangle_group_parm": "group",
-      "blast": "/obj/xuezu_cloth/blast_coat",
+      "blast": "/obj/HanMing_cloth/blast_kuzi",
       "blast_group_parm": "group",
-      "constraint_group": "/obj/xuezu_cloth/point_constraint_coat",
+      "cloth_cache": "/obj/HanMing_cloth/kuzi_clothout",
+      "constraint_group": "/obj/HanMing_cloth/point_constraint_kuzi",
       "constraint_group_base_parm": "basegroup",
       "constraint_group_parm": "groupname",
       "constraint_group_type_parm": "grouptype",
-      "display_null": "/obj/xuezu_cloth/null_coat",
+      "display_null": "/obj/HanMing_cloth/null_kuzi",
       "flow": {
-        "attribute_paint": {
-          "enabled": true
-        },
-        "attribute_wrangle": {
-          "enabled": true
-        },
-        "constraint_group": {
-          "enabled": true
-        },
-        "display_null": {
+        "cloth_cache": {
           "enabled": true
         },
         "point_velocity": {
-          "enabled": true
-        },
-        "primitive_group": {
           "enabled": true
         },
         "time_blend": {
@@ -7218,7 +7220,7 @@
           "enabled": true
         },
         "vellumconstraint_attach": {
-          "enabled": false
+          "enabled": true
         },
         "vellumconstraint_pin": {
           "enabled": true
@@ -7230,125 +7232,38 @@
           "enabled": true
         }
       },
-      "network_box": "box_coat",
-      "output_blast": "/obj/xuezu_cloth/b_out_coat_HanMing_01_qunbian_01_low_Geo",
-      "point_velocity": "/obj/xuezu_cloth/pointvelocity_coat",
-      "pointdeform": "/obj/xuezu_cloth/warp_coat_HanMing_01_qunbian_01_low_Geo",
-      "pointdeform_HanMing_01_qianzui_low_Geo": "/obj/xuezu_cloth/pointdeform_coat_HanMing_01_qianzui_low_Geo",
-      "pointdeform_HanMing_01_qunbai_01_low_Geo": "/obj/xuezu_cloth/pointdeform_coat_HanMing_01_qunbai_01_low_Geo",
-      "pointdeform_HanMing_01_qunbai_02_low_Geo": "/obj/xuezu_cloth/pointdeform_coat_HanMing_01_qunbai_02_low_Geo",
-      "pointdeform_HanMing_01_qunbai_03_low_Geo": "/obj/xuezu_cloth/pointdeform_coat_HanMing_01_qunbai_03_low_Geo",
-      "pointdeform_HanMing_01_qunbian_01_low_Geo": "/obj/xuezu_cloth/pointdeform_coat_HanMing_01_qunbian_01_low_Geo",
-      "pointdeform_HanMing_01_qunbian_02_low_Geo": "/obj/xuezu_cloth/pointdeform_coat_HanMing_01_qunbian_02_low_Geo",
-      "pointdeform_HanMing_01_qunbian_03_low_Geo": "/obj/xuezu_cloth/pointdeform_coat_HanMing_01_qunbian_03_low_Geo",
-      "pointdeform_HanMing_01_shangyi_01_low_Geo": "/obj/xuezu_cloth/pointdeform_coat_HanMing_01_shangyi_01_low_Geo",
-      "pointdeform_HanMing_01_shangyi_02_low_Geo": "/obj/xuezu_cloth/pointdeform_coat_HanMing_01_shangyi_02_low_Geo",
-      "pointdeform_HanMing_01_shangyi_03_low_Geo": "/obj/xuezu_cloth/pointdeform_coat_HanMing_01_shangyi_03_low_Geo",
-      "pointdeform_HanMing_01_wanshi_01_low_Geo": "/obj/xuezu_cloth/pointdeform_coat_HanMing_01_wanshi_01_low_Geo",
-      "pointdeform_HanMing_01_wanshi_02_low_Geo": "/obj/xuezu_cloth/pointdeform_coat_HanMing_01_wanshi_02_low_Geo",
-      "pointdeform_HanMing_01_xiayi_low_Geo": "/obj/xuezu_cloth/pointdeform_coat_HanMing_01_xiayi_low_Geo",
-      "pointdeform_output": "/HanMing_01_cloth_Grp/HanMing_01_qunbian_Grp/HanMing_01_qunbian_01_Geo",
-      "pointdeform_pairs": [
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_coat_HanMing_01_qunbian_01_low_Geo",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_qunbian_Grp/HanMing_01_qunbian_01_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_coat_HanMing_01_qunbian_01_low_Geo",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_qunbian_01_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_coat_HanMing_01_qunbian_01_low_Geo",
-          "score": 2021,
-          "vlp_warp": "/obj/xuezu_cloth/warp_coat_HanMing_01_qunbian_01_low_Geo"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_coat_HanMing_01_qunbai_01_low_Geo_2",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_qunbai_Grp/HanMing_01_qunbai_01_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_coat_HanMing_01_qunbai_01_low_Geo_2",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_qunbai_01_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_coat_HanMing_01_qunbai_01_low_Geo_2",
-          "score": 2020,
-          "vlp_warp": "/obj/xuezu_cloth/warp_coat_HanMing_01_qunbai_01_low_Geo_2"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_coat_HanMing_01_qunbai_02_low_Geo_3",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_qunbai_Grp/HanMing_01_qunbai_02_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_coat_HanMing_01_qunbai_02_low_Geo_3",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_qunbai_02_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_coat_HanMing_01_qunbai_02_low_Geo_3",
-          "score": 2020,
-          "vlp_warp": "/obj/xuezu_cloth/warp_coat_HanMing_01_qunbai_02_low_Geo_3"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_coat_HanMing_01_qunbai_03_low_Geo_4",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_qunbai_Grp/HanMing_01_qunbai_03_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_coat_HanMing_01_qunbai_03_low_Geo_4",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_qunbai_03_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_coat_HanMing_01_qunbai_03_low_Geo_4",
-          "score": 2020,
-          "vlp_warp": "/obj/xuezu_cloth/warp_coat_HanMing_01_qunbai_03_low_Geo_4"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_coat_HanMing_01_qianzui_low_Geo_5",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_qianzui_Grp/HanMing_01_qianzui_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_coat_HanMing_01_qianzui_low_Geo_5",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_qianzui_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_coat_HanMing_01_qianzui_low_Geo_5",
-          "score": 2018,
-          "vlp_warp": "/obj/xuezu_cloth/warp_coat_HanMing_01_qianzui_low_Geo_5"
-        }
-      ],
-      "primitive_group": "/obj/xuezu_cloth/primitive_coat",
+      "network_box": "box_kuzi",
+      "output_blast": "",
+      "point_velocity": "/obj/HanMing_cloth/pointvelocity_kuzi",
+      "primitive_group": "/obj/HanMing_cloth/primitive_kuzi",
       "primitive_group_base_parm": "basegroup",
       "primitive_group_parm": "groupname",
       "primitive_group_type_parm": "grouptype",
-      "time_blend": "/obj/xuezu_cloth/retime_coat",
-      "vellumcloth": "/obj/xuezu_cloth/vellumcloth_coat",
-      "vellumconstraint_attach": "/obj/xuezu_cloth/vellumconstraint_attachtogeometry_coat",
-      "vellumconstraint_pin": "/obj/xuezu_cloth/vellumconstraint_pintotarget_coat",
-      "vellumpack": "/obj/xuezu_cloth/vellumpack_coat",
-      "vlp_trans": "/obj/xuezu_cloth/vlp_trans_coat",
-      "vlp_warp": "/obj/xuezu_cloth/warp_coat_HanMing_01_qunbian_01_low_Geo",
-      "vlp_warp_HanMing_01_paiodai_low_Geo": "/obj/xuezu_cloth/vlp_warp_coat_HanMing_01_paiodai_low_Geo",
-      "vlp_warp_HanMing_01_qianzui_low_Geo": "/obj/xuezu_cloth/vlp_warp_coat_HanMing_01_qianzui_low_Geo",
-      "vlp_warp_HanMing_01_qianzui_low_Geo_5": "/obj/xuezu_cloth/warp_coat_HanMing_01_qianzui_low_Geo_5",
-      "vlp_warp_HanMing_01_qunbai_01_low_Geo": "/obj/xuezu_cloth/vlp_warp_coat_HanMing_01_qunbai_01_low_Geo",
-      "vlp_warp_HanMing_01_qunbai_01_low_Geo_2": "/obj/xuezu_cloth/warp_coat_HanMing_01_qunbai_01_low_Geo_2",
-      "vlp_warp_HanMing_01_qunbai_02_low_Geo": "/obj/xuezu_cloth/vlp_warp_coat_HanMing_01_qunbai_02_low_Geo",
-      "vlp_warp_HanMing_01_qunbai_02_low_Geo_3": "/obj/xuezu_cloth/warp_coat_HanMing_01_qunbai_02_low_Geo_3",
-      "vlp_warp_HanMing_01_qunbai_03_low_Geo": "/obj/xuezu_cloth/vlp_warp_coat_HanMing_01_qunbai_03_low_Geo",
-      "vlp_warp_HanMing_01_qunbai_03_low_Geo_4": "/obj/xuezu_cloth/warp_coat_HanMing_01_qunbai_03_low_Geo_4",
-      "vlp_warp_HanMing_01_qunbai_03_low_Geo_6": "/obj/xuezu_cloth/vlp_warp_coat_HanMing_01_qunbai_03_low_Geo_6",
-      "vlp_warp_HanMing_01_qunbian_01_low_Geo": "/obj/xuezu_cloth/warp_coat_HanMing_01_qunbian_01_low_Geo",
-      "vlp_warp_HanMing_01_qunbian_02_low_Geo": "/obj/xuezu_cloth/vlp_warp_coat_HanMing_01_qunbian_02_low_Geo",
-      "vlp_warp_HanMing_01_qunbian_02_low_Geo_2": "/obj/xuezu_cloth/vlp_warp_coat_HanMing_01_qunbian_02_low_Geo_2",
-      "vlp_warp_HanMing_01_qunbian_03_low_Geo": "/obj/xuezu_cloth/vlp_warp_coat_HanMing_01_qunbian_03_low_Geo",
-      "vlp_warp_HanMing_01_qunbian_03_low_Geo_3": "/obj/xuezu_cloth/vlp_warp_coat_HanMing_01_qunbian_03_low_Geo_3",
-      "vlp_warp_HanMing_01_shangyi_01_low_Geo": "/obj/xuezu_cloth/vlp_warp_coat_HanMing_01_shangyi_01_low_Geo",
-      "vlp_warp_HanMing_01_shangyi_01_low_Geo_4": "/obj/xuezu_cloth/vlp_warp_coat_HanMing_01_shangyi_01_low_Geo_4",
-      "vlp_warp_HanMing_01_shangyi_02_low_Geo": "/obj/xuezu_cloth/vlp_warp_coat_HanMing_01_shangyi_02_low_Geo",
-      "vlp_warp_HanMing_01_shangyi_02_low_Geo_5": "/obj/xuezu_cloth/vlp_warp_coat_HanMing_01_shangyi_02_low_Geo_5"
+      "time_blend": "/obj/HanMing_cloth/retime_kuzi",
+      "vellumcloth": "/obj/HanMing_cloth/vellumcloth_kuzi",
+      "vellumconstraint_attach": "/obj/HanMing_cloth/vellumconstraint_attachtogeometry_kuzi",
+      "vellumconstraint_pin": "/obj/HanMing_cloth/vellumconstraint_pintotarget_kuzi",
+      "vellumpack": "/obj/HanMing_cloth/vellumpack_kuzi",
+      "vlp_trans": "/obj/HanMing_cloth/vlp_trans_kuzi",
+      "vlp_warp": ""
     },
-    "huyao": {
-      "attribute_paint": "/obj/xuezu_cloth/attribpaint_huyao",
+    "peishi": {
+      "attribute_paint": "/obj/HanMing_cloth/attribpaint_peishi",
       "attribute_paint_name_parm": "attribname1",
-      "attribute_wrangle": "/obj/xuezu_cloth/attribwrangle_huyao",
+      "attribute_wrangle": "/obj/HanMing_cloth/attribwrangle_peishi",
       "attribute_wrangle_group_parm": "group",
-      "blast": "/obj/xuezu_cloth/blast_huyao",
+      "blast": "/obj/HanMing_cloth/blast_peishi",
       "blast_group_parm": "group",
-      "constraint_group": "/obj/xuezu_cloth/point_constraint_huyao",
+      "cloth_cache": "/obj/HanMing_cloth/peishi_clothout",
+      "constraint_group": "/obj/HanMing_cloth/point_constraint_peishi",
       "constraint_group_base_parm": "basegroup",
       "constraint_group_parm": "groupname",
       "constraint_group_type_parm": "grouptype",
-      "display_null": "/obj/xuezu_cloth/null_huyao",
+      "display_null": "/obj/HanMing_cloth/null_peishi",
       "flow": {
+        "cloth_cache": {
+          "enabled": true
+        },
         "point_velocity": {
           "enabled": true
         },
@@ -7371,99 +7286,38 @@
           "enabled": true
         }
       },
-      "network_box": "box_huyao",
-      "output_blast": "/obj/xuezu_cloth/b_out_belts_HanMing_01_jianjia_low_Geo",
-      "output_blast_group_parm": "group",
-      "point_velocity": "/obj/xuezu_cloth/pointvelocity_huyao",
-      "pointdeform": "/obj/xuezu_cloth/warp_belts_HanMing_01_jianjia_low_Geo",
-      "pointdeform_output": "/HanMing_01_cloth_Grp/HanMing_01_jianjia_Grp/HanMing_01_jianjia_Geo",
-      "pointdeform_pairs": [
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_belts_HanMing_01_jianjia_low_Geo",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_jianjia_Grp/HanMing_01_jianjia_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_belts_HanMing_01_jianjia_low_Geo",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_jianjia_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_belts_HanMing_01_jianjia_low_Geo",
-          "score": 2018,
-          "vlp_warp": "/obj/xuezu_cloth/warp_belts_HanMing_01_jianjia_low_Geo"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_belts_HanMing_01_houdai_low_Geo_2",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_paiodai_Grp/HanMing_01_houdai_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_belts_HanMing_01_houdai_low_Geo_2",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_houdai_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_belts_HanMing_01_houdai_low_Geo_2",
-          "score": 2017,
-          "vlp_warp": "/obj/xuezu_cloth/warp_belts_HanMing_01_houdai_low_Geo_2"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_belts_HanMing_01_lianzi_low_Geo_3",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_yaodai_Grp/HanMing_01_lianzi_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_belts_HanMing_01_lianzi_low_Geo_3",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_lianzi_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_belts_HanMing_01_lianzi_low_Geo_3",
-          "score": 2017,
-          "vlp_warp": "/obj/xuezu_cloth/warp_belts_HanMing_01_lianzi_low_Geo_3"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_belts_HanMing_01_paiodai_low_Geo_4",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_paiodai_Grp/HanMing_01_paiodai_01_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_belts_HanMing_01_paiodai_low_Geo_4",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_paiodai_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_belts_HanMing_01_paiodai_low_Geo_4",
-          "score": 2014,
-          "vlp_warp": "/obj/xuezu_cloth/warp_belts_HanMing_01_paiodai_low_Geo_4"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_belts_HanMing_01_bingye_low_Geo_5",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_bingye_Grp/HanMing_01_bingye_01_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_belts_HanMing_01_bingye_low_Geo_5",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_bingye_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_belts_HanMing_01_bingye_low_Geo_5",
-          "score": 2013,
-          "vlp_warp": "/obj/xuezu_cloth/warp_belts_HanMing_01_bingye_low_Geo_5"
-        }
-      ],
-      "primitive_group": "/obj/xuezu_cloth/primitive_huyao",
+      "network_box": "box_peishi",
+      "output_blast": "",
+      "point_velocity": "/obj/HanMing_cloth/pointvelocity_peishi",
+      "primitive_group": "/obj/HanMing_cloth/primitive_peishi",
       "primitive_group_base_parm": "basegroup",
       "primitive_group_parm": "groupname",
       "primitive_group_type_parm": "grouptype",
-      "time_blend": "/obj/xuezu_cloth/retime_huyao",
-      "vellumcloth": "/obj/xuezu_cloth/vellumcloth_huyao",
-      "vellumconstraint_attach": "/obj/xuezu_cloth/vellumconstraint_attachtogeometry_huyao",
-      "vellumconstraint_pin": "/obj/xuezu_cloth/vellumconstraint_pintotarget_huyao",
-      "vellumpack": "/obj/xuezu_cloth/vellumpack_huyao",
-      "vlp_trans": "/obj/xuezu_cloth/vlp_trans_huyao",
-      "vlp_warp": "/obj/xuezu_cloth/warp_belts_HanMing_01_jianjia_low_Geo",
-      "vlp_warp_HanMing_01_bingye_low_Geo_5": "/obj/xuezu_cloth/warp_belts_HanMing_01_bingye_low_Geo_5",
-      "vlp_warp_HanMing_01_houdai_low_Geo_2": "/obj/xuezu_cloth/warp_belts_HanMing_01_houdai_low_Geo_2",
-      "vlp_warp_HanMing_01_jianjia_low_Geo": "/obj/xuezu_cloth/warp_belts_HanMing_01_jianjia_low_Geo",
-      "vlp_warp_HanMing_01_lianzi_low_Geo_3": "/obj/xuezu_cloth/warp_belts_HanMing_01_lianzi_low_Geo_3",
-      "vlp_warp_HanMing_01_paiodai_low_Geo_4": "/obj/xuezu_cloth/warp_belts_HanMing_01_paiodai_low_Geo_4"
+      "time_blend": "/obj/HanMing_cloth/retime_peishi",
+      "vellumcloth": "/obj/HanMing_cloth/vellumcloth_peishi",
+      "vellumconstraint_attach": "/obj/HanMing_cloth/vellumconstraint_attachtogeometry_peishi",
+      "vellumconstraint_pin": "/obj/HanMing_cloth/vellumconstraint_pintotarget_peishi",
+      "vellumpack": "/obj/HanMing_cloth/vellumpack_peishi",
+      "vlp_trans": "/obj/HanMing_cloth/vlp_trans_peishi",
+      "vlp_warp": ""
     },
-    "pants": {
-      "attribute_paint": "/obj/xuezu_cloth/attribpaint_pants",
+    "piaodai": {
+      "attribute_paint": "/obj/HanMing_cloth/attribpaint_piaodai",
       "attribute_paint_name_parm": "attribname1",
-      "attribute_wrangle": "/obj/xuezu_cloth/attribwrangle_pants",
+      "attribute_wrangle": "/obj/HanMing_cloth/attribwrangle_piaodai",
       "attribute_wrangle_group_parm": "group",
-      "blast": "/obj/xuezu_cloth/blast_pants",
+      "blast": "/obj/HanMing_cloth/blast_piaodai",
       "blast_group_parm": "group",
-      "constraint_group": "/obj/xuezu_cloth/point_constraint_pants",
+      "cloth_cache": "/obj/HanMing_cloth/piaodai_clothout",
+      "constraint_group": "/obj/HanMing_cloth/point_constraint_piaodai",
       "constraint_group_base_parm": "basegroup",
       "constraint_group_parm": "groupname",
       "constraint_group_type_parm": "grouptype",
-      "display_null": "/obj/xuezu_cloth/null_pants",
+      "display_null": "/obj/HanMing_cloth/null_piaodai",
       "flow": {
+        "cloth_cache": {
+          "enabled": true
+        },
         "point_velocity": {
           "enabled": true
         },
@@ -7486,99 +7340,38 @@
           "enabled": true
         }
       },
-      "network_box": "box_pants",
-      "output_blast": "/obj/xuezu_cloth/b_out_pants_HanMing_01_qunbian_02_low_Geo",
-      "output_blast_group_parm": "group",
-      "point_velocity": "/obj/xuezu_cloth/pointvelocity_pants",
-      "pointdeform": "/obj/xuezu_cloth/warp_pants_HanMing_01_qunbian_02_low_Geo",
-      "pointdeform_output": "/HanMing_01_cloth_Grp/HanMing_01_qunbian_Grp/HanMing_01_qunbian_02_Geo",
-      "pointdeform_pairs": [
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_pants_HanMing_01_qunbian_02_low_Geo",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_qunbian_Grp/HanMing_01_qunbian_02_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_pants_HanMing_01_qunbian_02_low_Geo",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_qunbian_02_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_pants_HanMing_01_qunbian_02_low_Geo",
-          "score": 2021,
-          "vlp_warp": "/obj/xuezu_cloth/warp_pants_HanMing_01_qunbian_02_low_Geo"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_pants_HanMing_01_qunbian_03_low_Geo_2",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_qunbian_Grp/HanMing_01_qunbian_03_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_pants_HanMing_01_qunbian_03_low_Geo_2",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_qunbian_03_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_pants_HanMing_01_qunbian_03_low_Geo_2",
-          "score": 2021,
-          "vlp_warp": "/obj/xuezu_cloth/warp_pants_HanMing_01_qunbian_03_low_Geo_2"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_pants_HanMing_01_shangyi_01_low_Geo_3",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_shangyi_Grp/HanMing_01_shangyi_01_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_pants_HanMing_01_shangyi_01_low_Geo_3",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_shangyi_01_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_pants_HanMing_01_shangyi_01_low_Geo_3",
-          "score": 2021,
-          "vlp_warp": "/obj/xuezu_cloth/warp_pants_HanMing_01_shangyi_01_low_Geo_3"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_pants_HanMing_01_shangyi_02_low_Geo_4",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_shangyi_Grp/HanMing_01_shangyi_02_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_pants_HanMing_01_shangyi_02_low_Geo_4",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_shangyi_02_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_pants_HanMing_01_shangyi_02_low_Geo_4",
-          "score": 2021,
-          "vlp_warp": "/obj/xuezu_cloth/warp_pants_HanMing_01_shangyi_02_low_Geo_4"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_pants_HanMing_01_shangyi_03_low_Geo_5",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_shangyi_Grp/HanMing_01_shangyi_03_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_pants_HanMing_01_shangyi_03_low_Geo_5",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_shangyi_03_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_pants_HanMing_01_shangyi_03_low_Geo_5",
-          "score": 2021,
-          "vlp_warp": "/obj/xuezu_cloth/warp_pants_HanMing_01_shangyi_03_low_Geo_5"
-        }
-      ],
-      "primitive_group": "/obj/xuezu_cloth/primitive_pants",
+      "network_box": "box_piaodai",
+      "output_blast": "",
+      "point_velocity": "/obj/HanMing_cloth/pointvelocity_piaodai",
+      "primitive_group": "/obj/HanMing_cloth/primitive_piaodai",
       "primitive_group_base_parm": "basegroup",
       "primitive_group_parm": "groupname",
       "primitive_group_type_parm": "grouptype",
-      "time_blend": "/obj/xuezu_cloth/retime_pants",
-      "vellumcloth": "/obj/xuezu_cloth/vellumcloth_pants",
-      "vellumconstraint_attach": "/obj/xuezu_cloth/vellumconstraint_attachtogeometry_pants",
-      "vellumconstraint_pin": "/obj/xuezu_cloth/vellumconstraint_pintotarget_pants",
-      "vellumpack": "/obj/xuezu_cloth/vellumpack_pants",
-      "vlp_trans": "/obj/xuezu_cloth/vlp_trans_pants",
-      "vlp_warp": "/obj/xuezu_cloth/warp_pants_HanMing_01_qunbian_02_low_Geo",
-      "vlp_warp_HanMing_01_qunbian_02_low_Geo": "/obj/xuezu_cloth/warp_pants_HanMing_01_qunbian_02_low_Geo",
-      "vlp_warp_HanMing_01_qunbian_03_low_Geo_2": "/obj/xuezu_cloth/warp_pants_HanMing_01_qunbian_03_low_Geo_2",
-      "vlp_warp_HanMing_01_shangyi_01_low_Geo_3": "/obj/xuezu_cloth/warp_pants_HanMing_01_shangyi_01_low_Geo_3",
-      "vlp_warp_HanMing_01_shangyi_02_low_Geo_4": "/obj/xuezu_cloth/warp_pants_HanMing_01_shangyi_02_low_Geo_4",
-      "vlp_warp_HanMing_01_shangyi_03_low_Geo_5": "/obj/xuezu_cloth/warp_pants_HanMing_01_shangyi_03_low_Geo_5"
+      "time_blend": "/obj/HanMing_cloth/retime_piaodai",
+      "vellumcloth": "/obj/HanMing_cloth/vellumcloth_piaodai",
+      "vellumconstraint_attach": "/obj/HanMing_cloth/vellumconstraint_attachtogeometry_piaodai",
+      "vellumconstraint_pin": "/obj/HanMing_cloth/vellumconstraint_pintotarget_piaodai",
+      "vellumpack": "/obj/HanMing_cloth/vellumpack_piaodai",
+      "vlp_trans": "/obj/HanMing_cloth/vlp_trans_piaodai",
+      "vlp_warp": ""
     },
-    "pifeng": {
-      "attribute_paint": "/obj/xuezu_cloth/attribpaint_pifeng",
+    "pijian": {
+      "attribute_paint": "/obj/HanMing_cloth/attribpaint_pijian",
       "attribute_paint_name_parm": "attribname1",
-      "attribute_wrangle": "/obj/xuezu_cloth/attribwrangle_pifeng",
+      "attribute_wrangle": "/obj/HanMing_cloth/attribwrangle_pijian",
       "attribute_wrangle_group_parm": "group",
-      "blast": "/obj/xuezu_cloth/blast_pifeng",
+      "blast": "/obj/HanMing_cloth/blast_pijian",
       "blast_group_parm": "group",
-      "constraint_group": "/obj/xuezu_cloth/point_constraint_pifeng",
+      "cloth_cache": "/obj/HanMing_cloth/pijian_clothout",
+      "constraint_group": "/obj/HanMing_cloth/point_constraint_pijian",
       "constraint_group_base_parm": "basegroup",
       "constraint_group_parm": "groupname",
       "constraint_group_type_parm": "grouptype",
-      "display_null": "/obj/xuezu_cloth/null_pifeng",
+      "display_null": "/obj/HanMing_cloth/null_pijian",
       "flow": {
+        "cloth_cache": {
+          "enabled": true
+        },
         "point_velocity": {
           "enabled": true
         },
@@ -7601,135 +7394,38 @@
           "enabled": true
         }
       },
-      "network_box": "box_pifeng",
-      "output_blast": "/obj/xuezu_cloth/b_out_scarf_HanMing_01_xiayi_low_Geo",
-      "output_blast_group_parm": "group",
-      "point_velocity": "/obj/xuezu_cloth/pointvelocity_pifeng",
-      "pointdeform": "/obj/xuezu_cloth/warp_scarf_HanMing_01_xiayi_low_Geo",
-      "pointdeform_output": "/HanMing_01_cloth_Grp/HanMing_01_wanshi_Grp/HanMing_01_youwan_06_Geo",
-      "pointdeform_pairs": [
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_scarf_HanMing_01_xiayi_low_Geo",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_wanshi_Grp/HanMing_01_youwan_06_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_scarf_HanMing_01_xiayi_low_Geo",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_xiayi_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_scarf_HanMing_01_xiayi_low_Geo",
-          "score": 100000,
-          "vlp_warp": "/obj/xuezu_cloth/warp_scarf_HanMing_01_xiayi_low_Geo"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_scarf_HanMing_01_xiayi_low_Geo_2",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_wanshi_Grp/HanMing_01_youwan_07_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_scarf_HanMing_01_xiayi_low_Geo_2",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_xiayi_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_scarf_HanMing_01_xiayi_low_Geo_2",
-          "score": 99999,
-          "vlp_warp": "/obj/xuezu_cloth/warp_scarf_HanMing_01_xiayi_low_Geo_2"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_scarf_HanMing_01_xiayi_low_Geo_3",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_wanshi_Grp/HanMing_01_youwan_08_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_scarf_HanMing_01_xiayi_low_Geo_3",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_xiayi_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_scarf_HanMing_01_xiayi_low_Geo_3",
-          "score": 99998,
-          "vlp_warp": "/obj/xuezu_cloth/warp_scarf_HanMing_01_xiayi_low_Geo_3"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_scarf_HanMing_01_xiayi_low_Geo_4",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_wanshi_Grp/HanMing_01_youwan_09_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_scarf_HanMing_01_xiayi_low_Geo_4",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_xiayi_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_scarf_HanMing_01_xiayi_low_Geo_4",
-          "score": 99997,
-          "vlp_warp": "/obj/xuezu_cloth/warp_scarf_HanMing_01_xiayi_low_Geo_4"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_scarf_HanMing_01_youwan_01_low_Geo_5",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_wanshi_Grp/HanMing_01_youwan_01_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_scarf_HanMing_01_youwan_01_low_Geo_5",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_youwan_01_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_scarf_HanMing_01_youwan_01_low_Geo_5",
-          "score": 2020,
-          "vlp_warp": "/obj/xuezu_cloth/warp_scarf_HanMing_01_youwan_01_low_Geo_5"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_scarf_HanMing_01_youwan_02_low_Geo_6",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_wanshi_Grp/HanMing_01_youwan_02_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_scarf_HanMing_01_youwan_02_low_Geo_6",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_youwan_02_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_scarf_HanMing_01_youwan_02_low_Geo_6",
-          "score": 2020,
-          "vlp_warp": "/obj/xuezu_cloth/warp_scarf_HanMing_01_youwan_02_low_Geo_6"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_scarf_HanMing_01_xiuzi_low_Geo_7",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_xiuzi_Grp/HanMing_01_xiuzi_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_scarf_HanMing_01_xiuzi_low_Geo_7",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_xiuzi_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_scarf_HanMing_01_xiuzi_low_Geo_7",
-          "score": 2016,
-          "vlp_warp": "/obj/xuezu_cloth/warp_scarf_HanMing_01_xiuzi_low_Geo_7"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_scarf_HanMing_01_yaodai_low_Geo_8",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_yaodai_Grp/HanMing_01_yaodai_01_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_scarf_HanMing_01_yaodai_low_Geo_8",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_yaodai_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_scarf_HanMing_01_yaodai_low_Geo_8",
-          "score": 2013,
-          "vlp_warp": "/obj/xuezu_cloth/warp_scarf_HanMing_01_yaodai_low_Geo_8"
-        }
-      ],
-      "primitive_group": "/obj/xuezu_cloth/primitive_pifeng",
+      "network_box": "box_pijian",
+      "output_blast": "",
+      "point_velocity": "/obj/HanMing_cloth/pointvelocity_pijian",
+      "primitive_group": "/obj/HanMing_cloth/primitive_pijian",
       "primitive_group_base_parm": "basegroup",
       "primitive_group_parm": "groupname",
       "primitive_group_type_parm": "grouptype",
-      "time_blend": "/obj/xuezu_cloth/retime_pifeng",
-      "vellumcloth": "/obj/xuezu_cloth/vellumcloth_pifeng",
-      "vellumconstraint_attach": "/obj/xuezu_cloth/vellumconstraint_attachtogeometry_pifeng",
-      "vellumconstraint_pin": "/obj/xuezu_cloth/vellumconstraint_pintotarget_pifeng",
-      "vellumpack": "/obj/xuezu_cloth/vellumpack_pifeng",
-      "vlp_trans": "/obj/xuezu_cloth/vlp_trans_pifeng",
-      "vlp_warp": "/obj/xuezu_cloth/warp_scarf_HanMing_01_xiayi_low_Geo",
-      "vlp_warp_HanMing_01_xiayi_low_Geo": "/obj/xuezu_cloth/warp_scarf_HanMing_01_xiayi_low_Geo",
-      "vlp_warp_HanMing_01_xiayi_low_Geo_2": "/obj/xuezu_cloth/warp_scarf_HanMing_01_xiayi_low_Geo_2",
-      "vlp_warp_HanMing_01_xiayi_low_Geo_3": "/obj/xuezu_cloth/warp_scarf_HanMing_01_xiayi_low_Geo_3",
-      "vlp_warp_HanMing_01_xiayi_low_Geo_4": "/obj/xuezu_cloth/warp_scarf_HanMing_01_xiayi_low_Geo_4",
-      "vlp_warp_HanMing_01_xiuzi_low_Geo_7": "/obj/xuezu_cloth/warp_scarf_HanMing_01_xiuzi_low_Geo_7",
-      "vlp_warp_HanMing_01_yaodai_low_Geo_8": "/obj/xuezu_cloth/warp_scarf_HanMing_01_yaodai_low_Geo_8",
-      "vlp_warp_HanMing_01_youwan_01_low_Geo_5": "/obj/xuezu_cloth/warp_scarf_HanMing_01_youwan_01_low_Geo_5",
-      "vlp_warp_HanMing_01_youwan_02_low_Geo_6": "/obj/xuezu_cloth/warp_scarf_HanMing_01_youwan_02_low_Geo_6"
+      "time_blend": "/obj/HanMing_cloth/retime_pijian",
+      "vellumcloth": "/obj/HanMing_cloth/vellumcloth_pijian",
+      "vellumconstraint_attach": "/obj/HanMing_cloth/vellumconstraint_attachtogeometry_pijian",
+      "vellumconstraint_pin": "/obj/HanMing_cloth/vellumconstraint_pintotarget_pijian",
+      "vellumpack": "/obj/HanMing_cloth/vellumpack_pijian",
+      "vlp_trans": "/obj/HanMing_cloth/vlp_trans_pijian",
+      "vlp_warp": ""
     },
     "qunzi": {
-      "attribute_paint": "/obj/xuezu_cloth/attribpaint_qunzi",
+      "attribute_paint": "/obj/HanMing_cloth/attribpaint_qunzi",
       "attribute_paint_name_parm": "attribname1",
-      "attribute_wrangle": "/obj/xuezu_cloth/attribwrangle_qunzi",
+      "attribute_wrangle": "/obj/HanMing_cloth/attribwrangle_qunzi",
       "attribute_wrangle_group_parm": "group",
-      "blast": "/obj/xuezu_cloth/blast_qunzi",
+      "blast": "/obj/HanMing_cloth/blast_qunzi",
       "blast_group_parm": "group",
-      "constraint_group": "/obj/xuezu_cloth/point_constraint_qunzi",
+      "cloth_cache": "/obj/HanMing_cloth/qunzi_clothout",
+      "constraint_group": "/obj/HanMing_cloth/point_constraint_qunzi",
       "constraint_group_base_parm": "basegroup",
       "constraint_group_parm": "groupname",
       "constraint_group_type_parm": "grouptype",
-      "display_null": "/obj/xuezu_cloth/null_qunzi",
+      "display_null": "/obj/HanMing_cloth/null_qunzi",
       "flow": {
+        "cloth_cache": {
+          "enabled": true
+        },
         "point_velocity": {
           "enabled": true
         },
@@ -7754,7 +7450,7 @@
       },
       "network_box": "box_qunzi",
       "output_blast": "/obj/xuezu_cloth/output_blast_skirt_HanMing_01_yunjian_01_low_Geo",
-      "point_velocity": "/obj/xuezu_cloth/pointvelocity_qunzi",
+      "point_velocity": "/obj/HanMing_cloth/pointvelocity_qunzi",
       "pointdeform": "/obj/xuezu_cloth/vlp_warp_skirt_HanMing_01_yunjian_01_low_Geo",
       "pointdeform_output": "/HanMing_01_cloth_Grp/HanMing_01_yunjian_Grp/HanMing_01_yunjian_01_Geo",
       "pointdeform_pairs": [
@@ -7814,16 +7510,16 @@
           "vlp_warp": "/obj/xuezu_cloth/vlp_warp_skirt_HanMing_01_youwan_02_low_Geo_5"
         }
       ],
-      "primitive_group": "/obj/xuezu_cloth/primitive_qunzi",
+      "primitive_group": "/obj/HanMing_cloth/primitive_qunzi",
       "primitive_group_base_parm": "basegroup",
       "primitive_group_parm": "groupname",
       "primitive_group_type_parm": "grouptype",
-      "time_blend": "/obj/xuezu_cloth/retime_qunzi",
-      "vellumcloth": "/obj/xuezu_cloth/vellumcloth_qunzi",
-      "vellumconstraint_attach": "/obj/xuezu_cloth/vellumconstraint_attachtogeometry_qunzi",
-      "vellumconstraint_pin": "/obj/xuezu_cloth/vellumconstraint_pintotarget_qunzi",
-      "vellumpack": "/obj/xuezu_cloth/vellumpack_qunzi",
-      "vlp_trans": "/obj/xuezu_cloth/vlp_trans_qunzi",
+      "time_blend": "/obj/HanMing_cloth/retime_qunzi",
+      "vellumcloth": "/obj/HanMing_cloth/vellumcloth_qunzi",
+      "vellumconstraint_attach": "/obj/HanMing_cloth/vellumconstraint_attachtogeometry_qunzi",
+      "vellumconstraint_pin": "/obj/HanMing_cloth/vellumconstraint_pintotarget_qunzi",
+      "vellumpack": "/obj/HanMing_cloth/vellumpack_qunzi",
+      "vlp_trans": "/obj/HanMing_cloth/vlp_trans_qunzi",
       "vlp_warp": "/obj/xuezu_cloth/vlp_warp_skirt_HanMing_01_yunjian_01_low_Geo",
       "vlp_warp_HanMing_01_youwan_01_low_Geo": "/obj/xuezu_cloth/vlp_warp_skirt_HanMing_01_youwan_01_low_Geo",
       "vlp_warp_HanMing_01_youwan_01_low_Geo_4": "/obj/xuezu_cloth/vlp_warp_skirt_HanMing_01_youwan_01_low_Geo_4",
@@ -7841,19 +7537,23 @@
       "vlp_warp_mawei_lowBase": "/obj/xuezu_cloth/vlp_warp_skirt_mawei_lowBase",
       "vlp_warp_pifa_low": "/obj/xuezu_cloth/vlp_warp_skirt_pifa_low"
     },
-    "scarf": {
-      "attribute_paint": "/obj/xuezu_cloth/attribpaint_scarf",
+    "waichenyi": {
+      "attribute_paint": "/obj/HanMing_cloth/attribpaint_waichenyi",
       "attribute_paint_name_parm": "attribname1",
-      "attribute_wrangle": "/obj/xuezu_cloth/attribwrangle_scarf",
+      "attribute_wrangle": "/obj/HanMing_cloth/attribwrangle_waichenyi",
       "attribute_wrangle_group_parm": "group",
-      "blast": "/obj/xuezu_cloth/blast_scarf",
+      "blast": "/obj/HanMing_cloth/blast_waichenyi",
       "blast_group_parm": "group",
-      "constraint_group": "/obj/xuezu_cloth/point_constraint_scarf",
+      "cloth_cache": "/obj/HanMing_cloth/waichenyi_clothout",
+      "constraint_group": "/obj/HanMing_cloth/point_constraint_waichenyi",
       "constraint_group_base_parm": "basegroup",
       "constraint_group_parm": "groupname",
       "constraint_group_type_parm": "grouptype",
-      "display_null": "/obj/xuezu_cloth/null_scarf",
+      "display_null": "/obj/HanMing_cloth/null_waichenyi",
       "flow": {
+        "cloth_cache": {
+          "enabled": true
+        },
         "point_velocity": {
           "enabled": true
         },
@@ -7876,235 +7576,202 @@
           "enabled": true
         }
       },
-      "network_box": "box_scarf",
-      "point_velocity": "/obj/xuezu_cloth/pointvelocity_scarf",
-      "primitive_group": "/obj/xuezu_cloth/primitive_scarf",
-      "primitive_group_base_parm": "basegroup",
-      "primitive_group_parm": "groupname",
-      "primitive_group_type_parm": "grouptype",
-      "time_blend": "/obj/xuezu_cloth/retime_scarf",
-      "vellumcloth": "/obj/xuezu_cloth/vellumcloth_scarf",
-      "vellumconstraint_attach": "/obj/xuezu_cloth/vellumconstraint_attachtogeometry_scarf",
-      "vellumconstraint_pin": "/obj/xuezu_cloth/vellumconstraint_pintotarget_scarf",
-      "vellumpack": "/obj/xuezu_cloth/vellumpack_scarf",
-      "vlp_trans": "/obj/xuezu_cloth/vlp_trans_scarf"
-    },
-    "shirt": {
-      "attribute_paint": "/obj/xuezu_cloth/attribpaint_shirt",
-      "attribute_paint_name_parm": "attribname1",
-      "attribute_wrangle": "/obj/xuezu_cloth/attribwrangle_shirt",
-      "attribute_wrangle_group_parm": "group",
-      "blast": "/obj/xuezu_cloth/blast_shirt",
-      "blast_group_parm": "group",
-      "constraint_group": "/obj/xuezu_cloth/point_constraint_shirt",
-      "constraint_group_base_parm": "basegroup",
-      "constraint_group_parm": "groupname",
-      "constraint_group_type_parm": "grouptype",
-      "display_null": "/obj/xuezu_cloth/null_shirt",
-      "flow": {
-        "point_velocity": {
-          "enabled": true
-        },
-        "time_blend": {
-          "enabled": true
-        },
-        "vellumcloth": {
-          "enabled": true
-        },
-        "vellumconstraint_attach": {
-          "enabled": true
-        },
-        "vellumconstraint_pin": {
-          "enabled": true
-        },
-        "vellumpack": {
-          "enabled": true
-        },
-        "vlp_trans": {
-          "enabled": true
-        }
-      },
-      "network_box": "box_shirt",
-      "output_blast": "/obj/xuezu_cloth/b_out_shirt_HanMing_01_yunjian_01_low_Geo",
-      "point_velocity": "/obj/xuezu_cloth/pointvelocity_shirt",
-      "pointdeform": "/obj/xuezu_cloth/warp_shirt_HanMing_01_yunjian_01_low_Geo",
-      "pointdeform_output": "/HanMing_01_cloth_Grp/HanMing_01_yunjian_Grp/HanMing_01_yunjian_01_Geo",
-      "pointdeform_pairs": [
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_shirt_HanMing_01_yunjian_01_low_Geo",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_yunjian_Grp/HanMing_01_yunjian_01_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_shirt_HanMing_01_yunjian_01_low_Geo",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_yunjian_01_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_shirt_HanMing_01_yunjian_01_low_Geo",
-          "score": 2021,
-          "vlp_warp": "/obj/xuezu_cloth/warp_shirt_HanMing_01_yunjian_01_low_Geo"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_shirt_HanMing_01_yunjian_02_low_Geo_2",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_yunjian_Grp/HanMing_01_yunjian_02_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_shirt_HanMing_01_yunjian_02_low_Geo_2",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_yunjian_02_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_shirt_HanMing_01_yunjian_02_low_Geo_2",
-          "score": 2021,
-          "vlp_warp": "/obj/xuezu_cloth/warp_shirt_HanMing_01_yunjian_02_low_Geo_2"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_shirt_HanMing_01_yunjian_03_low_Geo_3",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_yunjian_Grp/HanMing_01_yunjian_03_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_shirt_HanMing_01_yunjian_03_low_Geo_3",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_yunjian_03_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_shirt_HanMing_01_yunjian_03_low_Geo_3",
-          "score": 2021,
-          "vlp_warp": "/obj/xuezu_cloth/warp_shirt_HanMing_01_yunjian_03_low_Geo_3"
-        },
-        {
-          "created": true,
-          "dynamic_blast": "/obj/xuezu_cloth/b_dyn_shirt_HanMing_01_yunjian_04_low_Geo_4",
-          "dynamic_source": "/obj/xuezu_cloth/vellum_out",
-          "output": "/HanMing_01_cloth_Grp/HanMing_01_yunjian_Grp/HanMing_01_yunjian_04_Geo",
-          "output_blast": "/obj/xuezu_cloth/b_out_shirt_HanMing_01_yunjian_04_low_Geo_4",
-          "part": "/HanMing_01_Cloth_cfx_Grp/HanMing_01_yunjian_04_low_Geo",
-          "pointdeform": "/obj/xuezu_cloth/warp_shirt_HanMing_01_yunjian_04_low_Geo_4",
-          "score": 2021,
-          "vlp_warp": "/obj/xuezu_cloth/warp_shirt_HanMing_01_yunjian_04_low_Geo_4"
-        }
-      ],
-      "primitive_group": "/obj/xuezu_cloth/primitive_shirt",
-      "primitive_group_base_parm": "basegroup",
-      "primitive_group_parm": "groupname",
-      "primitive_group_type_parm": "grouptype",
-      "time_blend": "/obj/xuezu_cloth/retime_shirt",
-      "vellumcloth": "/obj/xuezu_cloth/vellumcloth_shirt",
-      "vellumconstraint_attach": "/obj/xuezu_cloth/vellumconstraint_attachtogeometry_shirt",
-      "vellumconstraint_pin": "/obj/xuezu_cloth/vellumconstraint_pintotarget_shirt",
-      "vellumpack": "/obj/xuezu_cloth/vellumpack_shirt",
-      "vlp_trans": "/obj/xuezu_cloth/vlp_trans_shirt",
-      "vlp_warp": "/obj/xuezu_cloth/warp_shirt_HanMing_01_yunjian_01_low_Geo",
-      "vlp_warp_HanMing_01_shangyi_02_low_Geo": "/obj/xuezu_cloth/vlp_warp_shirt_HanMing_01_shangyi_02_low_Geo",
-      "vlp_warp_HanMing_01_shangyi_03_low_Geo": "/obj/xuezu_cloth/vlp_warp_shirt_HanMing_01_shangyi_03_low_Geo",
-      "vlp_warp_HanMing_01_wanshi_01_low_Geo": "/obj/xuezu_cloth/vlp_warp_shirt_HanMing_01_wanshi_01_low_Geo",
-      "vlp_warp_HanMing_01_wanshi_02_low_Geo": "/obj/xuezu_cloth/vlp_warp_shirt_HanMing_01_wanshi_02_low_Geo",
-      "vlp_warp_HanMing_01_xiayi_low_Geo": "/obj/xuezu_cloth/vlp_warp_shirt_HanMing_01_xiayi_low_Geo",
-      "vlp_warp_HanMing_01_xiuzi_low_Geo": "/obj/xuezu_cloth/vlp_warp_shirt_HanMing_01_xiuzi_low_Geo",
-      "vlp_warp_HanMing_01_yaodai_low_Geo": "/obj/xuezu_cloth/vlp_warp_shirt_HanMing_01_yaodai_low_Geo",
-      "vlp_warp_HanMing_01_youwan_01_low_Geo": "/obj/xuezu_cloth/vlp_warp_shirt_HanMing_01_youwan_01_low_Geo",
-      "vlp_warp_HanMing_01_youwan_02_low_Geo": "/obj/xuezu_cloth/vlp_warp_shirt_HanMing_01_youwan_02_low_Geo",
-      "vlp_warp_HanMing_01_yunjian_01_low_Geo": "/obj/xuezu_cloth/warp_shirt_HanMing_01_yunjian_01_low_Geo",
-      "vlp_warp_HanMing_01_yunjian_02_low_Geo": "/obj/xuezu_cloth/vlp_warp_shirt_HanMing_01_yunjian_02_low_Geo",
-      "vlp_warp_HanMing_01_yunjian_02_low_Geo_2": "/obj/xuezu_cloth/warp_shirt_HanMing_01_yunjian_02_low_Geo_2",
-      "vlp_warp_HanMing_01_yunjian_03_low_Geo": "/obj/xuezu_cloth/vlp_warp_shirt_HanMing_01_yunjian_03_low_Geo",
-      "vlp_warp_HanMing_01_yunjian_03_low_Geo_3": "/obj/xuezu_cloth/warp_shirt_HanMing_01_yunjian_03_low_Geo_3",
-      "vlp_warp_HanMing_01_yunjian_04_low_Geo_4": "/obj/xuezu_cloth/warp_shirt_HanMing_01_yunjian_04_low_Geo_4"
-    },
-    "skirt": {
-      "attribute_paint": "/obj/xuezu_cloth/attribpaint_skirt",
-      "attribute_paint_name_parm": "attribname1",
-      "attribute_wrangle": "/obj/xuezu_cloth/attribwrangle_skirt",
-      "attribute_wrangle_group_parm": "group",
-      "blast": "/obj/xuezu_cloth/blast_skirt",
-      "blast_group_parm": "group",
-      "constraint_group": "/obj/xuezu_cloth/point_constraint_skirt",
-      "constraint_group_base_parm": "basegroup",
-      "constraint_group_parm": "groupname",
-      "constraint_group_type_parm": "grouptype",
-      "display_null": "/obj/xuezu_cloth/null_skirt",
-      "flow": {
-        "point_velocity": {
-          "enabled": true
-        },
-        "time_blend": {
-          "enabled": true
-        },
-        "vellumcloth": {
-          "enabled": true
-        },
-        "vellumconstraint_attach": {
-          "enabled": true
-        },
-        "vellumconstraint_pin": {
-          "enabled": true
-        },
-        "vellumpack": {
-          "enabled": true
-        },
-        "vlp_trans": {
-          "enabled": true
-        }
-      },
-      "network_box": "box_skirt",
-      "point_velocity": "/obj/xuezu_cloth/pointvelocity_skirt",
-      "primitive_group": "/obj/xuezu_cloth/primitive_skirt",
-      "primitive_group_base_parm": "basegroup",
-      "primitive_group_parm": "groupname",
-      "primitive_group_type_parm": "grouptype",
-      "time_blend": "/obj/xuezu_cloth/retime_skirt",
-      "vellumcloth": "/obj/xuezu_cloth/vellumcloth_skirt",
-      "vellumconstraint_attach": "/obj/xuezu_cloth/vellumconstraint_attachtogeometry_skirt",
-      "vellumconstraint_pin": "/obj/xuezu_cloth/vellumconstraint_pintotarget_skirt",
-      "vellumpack": "/obj/xuezu_cloth/vellumpack_skirt",
-      "vlp_trans": "/obj/xuezu_cloth/vlp_trans_skirt"
-    },
-    "sleeve": {
-      "attribute_paint": "/obj/xuezu_cloth/attribpaint_sleeve",
-      "attribute_paint_name_parm": "attribname1",
-      "attribute_wrangle": "/obj/xuezu_cloth/attribwrangle_sleeve",
-      "attribute_wrangle_group_parm": "group",
-      "blast": "/obj/xuezu_cloth/blast_sleeve",
-      "blast_group_parm": "group",
-      "constraint_group": "/obj/xuezu_cloth/point_constraint_sleeve",
-      "constraint_group_base_parm": "basegroup",
-      "constraint_group_parm": "groupname",
-      "constraint_group_type_parm": "grouptype",
-      "display_null": "/obj/xuezu_cloth/null_sleeve",
-      "flow": {
-        "point_velocity": {
-          "enabled": true
-        },
-        "time_blend": {
-          "enabled": true
-        },
-        "vellumcloth": {
-          "enabled": true
-        },
-        "vellumconstraint_attach": {
-          "enabled": true
-        },
-        "vellumconstraint_pin": {
-          "enabled": true
-        },
-        "vellumpack": {
-          "enabled": true
-        },
-        "vlp_trans": {
-          "enabled": true
-        }
-      },
-      "network_box": "box_sleeve",
+      "network_box": "box_waichenyi",
       "output_blast": "",
-      "output_blast_group_parm": "group",
-      "point_velocity": "/obj/xuezu_cloth/pointvelocity_sleeve",
-      "pointdeform": "",
-      "primitive_group": "/obj/xuezu_cloth/primitive_sleeve",
+      "point_velocity": "/obj/HanMing_cloth/pointvelocity_waichenyi",
+      "primitive_group": "/obj/HanMing_cloth/primitive_waichenyi",
       "primitive_group_base_parm": "basegroup",
       "primitive_group_parm": "groupname",
       "primitive_group_type_parm": "grouptype",
-      "time_blend": "/obj/xuezu_cloth/retime_sleeve",
-      "vellumcloth": "/obj/xuezu_cloth/vellumcloth_sleeve",
-      "vellumconstraint_attach": "/obj/xuezu_cloth/vellumconstraint_attachtogeometry_sleeve",
-      "vellumconstraint_pin": "/obj/xuezu_cloth/vellumconstraint_pintotarget_sleeve",
-      "vellumpack": "/obj/xuezu_cloth/vellumpack_sleeve",
-      "vlp_trans": "/obj/xuezu_cloth/vlp_trans_sleeve",
+      "time_blend": "/obj/HanMing_cloth/retime_waichenyi",
+      "vellumcloth": "/obj/HanMing_cloth/vellumcloth_waichenyi",
+      "vellumconstraint_attach": "/obj/HanMing_cloth/vellumconstraint_attachtogeometry_waichenyi",
+      "vellumconstraint_pin": "/obj/HanMing_cloth/vellumconstraint_pintotarget_waichenyi",
+      "vellumpack": "/obj/HanMing_cloth/vellumpack_waichenyi",
+      "vlp_trans": "/obj/HanMing_cloth/vlp_trans_waichenyi",
+      "vlp_warp": ""
+    },
+    "waiqunzi": {
+      "attribute_paint": "/obj/HanMing_cloth/attribpaint_waiqunzi",
+      "attribute_paint_name_parm": "attribname1",
+      "attribute_wrangle": "/obj/HanMing_cloth/attribwrangle_waiqunzi",
+      "attribute_wrangle_group_parm": "group",
+      "blast": "/obj/HanMing_cloth/blast_waiqunzi",
+      "blast_group_parm": "group",
+      "cloth_cache": "/obj/HanMing_cloth/waiqunzi_clothout",
+      "constraint_group": "/obj/HanMing_cloth/point_constraint_waiqunzi",
+      "constraint_group_base_parm": "basegroup",
+      "constraint_group_parm": "groupname",
+      "constraint_group_type_parm": "grouptype",
+      "display_null": "/obj/HanMing_cloth/null_waiqunzi",
+      "flow": {
+        "cloth_cache": {
+          "enabled": true
+        },
+        "point_velocity": {
+          "enabled": true
+        },
+        "time_blend": {
+          "enabled": true
+        },
+        "vellumcloth": {
+          "enabled": true
+        },
+        "vellumconstraint_attach": {
+          "enabled": true
+        },
+        "vellumconstraint_pin": {
+          "enabled": true
+        },
+        "vellumpack": {
+          "enabled": true
+        },
+        "vlp_trans": {
+          "enabled": true
+        }
+      },
+      "network_box": "box_waiqunzi",
+      "output_blast": "",
+      "point_velocity": "/obj/HanMing_cloth/pointvelocity_waiqunzi",
+      "primitive_group": "/obj/HanMing_cloth/primitive_waiqunzi",
+      "primitive_group_base_parm": "basegroup",
+      "primitive_group_parm": "groupname",
+      "primitive_group_type_parm": "grouptype",
+      "time_blend": "/obj/HanMing_cloth/retime_waiqunzi",
+      "vellumcloth": "/obj/HanMing_cloth/vellumcloth_waiqunzi",
+      "vellumconstraint_attach": "/obj/HanMing_cloth/vellumconstraint_attachtogeometry_waiqunzi",
+      "vellumconstraint_pin": "/obj/HanMing_cloth/vellumconstraint_pintotarget_waiqunzi",
+      "vellumpack": "/obj/HanMing_cloth/vellumpack_waiqunzi",
+      "vlp_trans": "/obj/HanMing_cloth/vlp_trans_waiqunzi",
+      "vlp_warp": ""
+    },
+    "xiuzi": {
+      "attribute_paint": "/obj/HanMing_cloth/attribpaint_xiuzi",
+      "attribute_paint_name_parm": "attribname1",
+      "attribute_wrangle": "/obj/HanMing_cloth/attribwrangle_xiuzi",
+      "attribute_wrangle_group_parm": "group",
+      "blast": "/obj/HanMing_cloth/blast_xiuzi",
+      "blast_group_parm": "group",
+      "cloth_cache": "/obj/HanMing_cloth/xiuzi_clothout",
+      "constraint_group": "/obj/HanMing_cloth/point_constraint_xiuzi",
+      "constraint_group_base_parm": "basegroup",
+      "constraint_group_parm": "groupname",
+      "constraint_group_type_parm": "grouptype",
+      "display_null": "/obj/HanMing_cloth/null_xiuzi",
+      "flow": {
+        "cloth_cache": {
+          "enabled": true
+        },
+        "point_velocity": {
+          "enabled": true
+        },
+        "time_blend": {
+          "enabled": true
+        },
+        "vellumcloth": {
+          "enabled": true
+        },
+        "vellumconstraint_attach": {
+          "enabled": true
+        },
+        "vellumconstraint_pin": {
+          "enabled": true
+        },
+        "vellumpack": {
+          "enabled": true
+        },
+        "vlp_trans": {
+          "enabled": true
+        }
+      },
+      "network_box": "box_xiuzi",
+      "output_blast": "",
+      "point_velocity": "/obj/HanMing_cloth/pointvelocity_xiuzi",
+      "primitive_group": "/obj/HanMing_cloth/primitive_xiuzi",
+      "primitive_group_base_parm": "basegroup",
+      "primitive_group_parm": "groupname",
+      "primitive_group_type_parm": "grouptype",
+      "time_blend": "/obj/HanMing_cloth/retime_xiuzi",
+      "vellumcloth": "/obj/HanMing_cloth/vellumcloth_xiuzi",
+      "vellumconstraint_attach": "/obj/HanMing_cloth/vellumconstraint_attachtogeometry_xiuzi",
+      "vellumconstraint_pin": "/obj/HanMing_cloth/vellumconstraint_pintotarget_xiuzi",
+      "vellumpack": "/obj/HanMing_cloth/vellumpack_xiuzi",
+      "vlp_trans": "/obj/HanMing_cloth/vlp_trans_xiuzi",
+      "vlp_warp": ""
+    },
+    "yaodai": {
+      "attribute_paint": "/obj/HanMing_cloth/attribpaint_yaodai",
+      "attribute_paint_name_parm": "attribname1",
+      "attribute_wrangle": "/obj/HanMing_cloth/attribwrangle_yaodai",
+      "attribute_wrangle_group_parm": "group",
+      "blast": "/obj/HanMing_cloth/blast_yaodai",
+      "blast_group_parm": "group",
+      "cloth_cache": "/obj/HanMing_cloth/yaodai_clothout",
+      "constraint_group": "/obj/HanMing_cloth/point_constraint_yaodai",
+      "constraint_group_base_parm": "basegroup",
+      "constraint_group_parm": "groupname",
+      "constraint_group_type_parm": "grouptype",
+      "display_null": "/obj/HanMing_cloth/null_yaodai",
+      "flow": {
+        "cloth_cache": {
+          "enabled": true
+        },
+        "point_velocity": {
+          "enabled": true
+        },
+        "time_blend": {
+          "enabled": true
+        },
+        "vellumcloth": {
+          "enabled": true
+        },
+        "vellumconstraint_attach": {
+          "enabled": true
+        },
+        "vellumconstraint_pin": {
+          "enabled": true
+        },
+        "vellumpack": {
+          "enabled": true
+        },
+        "vlp_trans": {
+          "enabled": true
+        }
+      },
+      "network_box": "box_yaodai",
+      "output_blast": "",
+      "point_velocity": "/obj/HanMing_cloth/pointvelocity_yaodai",
+      "primitive_group": "/obj/HanMing_cloth/primitive_yaodai",
+      "primitive_group_base_parm": "basegroup",
+      "primitive_group_parm": "groupname",
+      "primitive_group_type_parm": "grouptype",
+      "time_blend": "/obj/HanMing_cloth/retime_yaodai",
+      "vellumcloth": "/obj/HanMing_cloth/vellumcloth_yaodai",
+      "vellumconstraint_attach": "/obj/HanMing_cloth/vellumconstraint_attachtogeometry_yaodai",
+      "vellumconstraint_pin": "/obj/HanMing_cloth/vellumconstraint_pintotarget_yaodai",
+      "vellumpack": "/obj/HanMing_cloth/vellumpack_yaodai",
+      "vlp_trans": "/obj/HanMing_cloth/vlp_trans_yaodai",
       "vlp_warp": ""
     }
   },
-  "solver_node": "/obj/xuezu_cloth/vellumsolver_sim",
-  "top_network": "/obj/xuezu_cloth/topnet1",
-  "warp_dynamic_source": "/obj/xuezu_cloth/vellum_out",
-  "warp_output_source": "/obj/xuezu_cloth/warp_out"
+  "role_info_node": "/obj/null1",
+  "solver_input": {
+    "merge": "/obj/HanMing_cloth/merge_solver_input",
+    "mode": "selected_parts",
+    "null": "/obj/HanMing_cloth/null_solver_input",
+    "parts": [
+      "chenyi",
+      "kuzi",
+      "peishi"
+    ],
+    "selected_parts": [
+      "chenyi",
+      "kuzi",
+      "peishi"
+    ]
+  },
+  "solver_node": "/obj/HanMing_cloth/vellumsolver_sim",
+  "top_network": "/obj/HanMing_cloth/topnet1",
+  "warp_dynamic_source": "/obj/HanMing_cloth/vellum_out",
+  "warp_output_source": "/obj/HanMing_cloth/warp_out"
 }

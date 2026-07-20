@@ -31,6 +31,94 @@ except NameError:
     string_types = (str,)
 
 
+class CollapsiblePane(QtWidgets.QFrame):
+    """Small Houdini-like pane wrapper that can collapse inside a splitter."""
+
+    def __init__(self, title, content, parent=None, collapsible=True, fixed_width=None):
+        super(CollapsiblePane, self).__init__(parent)
+        self._title = title
+        self._content = content
+        self._collapsed = False
+        self._collapsible = bool(collapsible)
+        self._fixed_width = fixed_width
+        self._expanded_minimum_width = 120
+        self.setFrameShape(QtWidgets.QFrame.StyledPanel)
+        if fixed_width:
+            self._expanded_minimum_width = int(fixed_width)
+            self.setFixedWidth(int(fixed_width))
+        else:
+            self.setMinimumWidth(self._expanded_minimum_width)
+
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.setContentsMargins(2, 2, 2, 2)
+        layout.setSpacing(2)
+
+        header = QtWidgets.QWidget()
+        header_layout = QtWidgets.QHBoxLayout(header)
+        header_layout.setContentsMargins(2, 0, 2, 0)
+        header_layout.setSpacing(4)
+        self.toggle_button = QtWidgets.QToolButton()
+        self.toggle_button.setText("◀")
+        self.toggle_button.setToolTip("Collapse / expand {}".format(title))
+        self.toggle_button.clicked.connect(self.toggle_collapsed)
+        if not self._collapsible:
+            self.toggle_button.setVisible(False)
+        self.title_label = QtWidgets.QLabel(title)
+        self.title_label.setStyleSheet("QLabel { color: #cccccc; }")
+        header_layout.addWidget(self.toggle_button)
+        header_layout.addWidget(self.title_label, 1)
+        layout.addWidget(header)
+
+        if isinstance(content, QtWidgets.QGroupBox):
+            content.setTitle("")
+        layout.addWidget(content, 1)
+
+    def toggle_collapsed(self):
+        self.set_collapsed(not self._collapsed)
+
+    def set_collapsed(self, collapsed):
+        if not self._collapsible:
+            self._collapsed = False
+            self._content.show()
+            self.title_label.show()
+            if self._fixed_width:
+                self.setFixedWidth(int(self._fixed_width))
+            return
+        collapsed = bool(collapsed)
+        if collapsed == self._collapsed:
+            return
+        self._collapsed = collapsed
+        if collapsed:
+            self._expanded_minimum_width = max(self.minimumWidth(), 120)
+            self._content.hide()
+            self.title_label.hide()
+            self.toggle_button.setText("▶")
+            self.setMinimumWidth(30)
+            self.setMaximumWidth(34)
+            self.setToolTip(self._title)
+        else:
+            self.setMaximumWidth(16777215)
+            if self._fixed_width:
+                self.setFixedWidth(int(self._fixed_width))
+            else:
+                self.setMinimumWidth(self._expanded_minimum_width)
+            self._content.show()
+            self.title_label.show()
+            self.toggle_button.setText("◀")
+            self.setToolTip("")
+
+    def is_collapsed(self):
+        return self._collapsed
+
+    def is_collapsible(self):
+        return self._collapsible
+
+    def preferred_width(self, collapsed=False):
+        if self._fixed_width and (not collapsed or not self._collapsible):
+            return int(self._fixed_width)
+        return 32 if collapsed else self._expanded_minimum_width
+
+
 def _resolve_graphic_image_path(image_path):
     """Resolve a layout image path without requiring a machine-specific path."""
     path = str(image_path or "").strip()
@@ -555,10 +643,11 @@ class NodePathConfigDialog(QtWidgets.QDialog):
         layout.addWidget(tabs)
 
         hint = QtWidgets.QLabel(
-            "Pick uses the currently selected Houdini Network node and immediately "
-            "writes the picked path to node_paths.json. This window is non-modal, "
-            "so you can leave it open while selecting nodes in Houdini's Network Editor. "
-            "Assignment lists still sync Alembic objectPath values automatically."
+            "Pick uses the currently selected Houdini Network node. Pick and text edits "
+            "immediately update node_paths.json and this scene's in-memory mapping. "
+            "This window is non-modal, so you can leave it open while selecting nodes "
+            "in Houdini's Network Editor. Save binds the configured entry nodes to "
+            "the current HIP."
         )
         hint.setWordWrap(True)
         layout.addWidget(hint)
@@ -576,7 +665,12 @@ class NodePathConfigDialog(QtWidgets.QDialog):
         global_form = QtWidgets.QFormLayout(global_group)
         self._add_field(global_form, "Fallback Alembic", ("alembic_node",), True)
         self._add_field(global_form, "Full ABC Display", ("alembic_display",), True)
+        self._add_field(global_form, "Role Info Null", ("role_info_node",), True)
         self._add_field(global_form, "Cloth Parts Root", ("cloth_parts_root",), True)
+        self._add_field(global_form, "VLP Centriod Out", ("centriod_out",), True)
+        self._add_field(global_form, "Collision VLP Trans", ("collision_vlp_trans",), True)
+        self._add_field(global_form, "Collision File Cache", ("collision_filecache",), True)
+        self._add_field(global_form, "Collision Out Null", ("collision_out",), True)
         self._add_field(global_form, "Vellum Solver", ("solver_node",), True)
         self._add_field(global_form, "Warp Output Source", ("warp_output_source",), True)
         self._add_field(global_form, "Warp Dynamic Source", ("warp_dynamic_source",), True)
@@ -625,6 +719,7 @@ class NodePathConfigDialog(QtWidgets.QDialog):
                 "attribname1"
             )
             self._add_field(form, "VLP Trans Node", base + ("vlp_trans",), True)
+            self._add_field(form, "Cloth Out File Cache", base + ("cloth_cache",), True)
             self._add_field(form, "Retime Node", base + ("time_blend",), True)
             self._add_field(form, "Point Velocity Node", base + ("point_velocity",), True)
             self._add_field(form, "Primitive Group Node", base + ("primitive_group",), True)
@@ -676,6 +771,9 @@ class NodePathConfigDialog(QtWidgets.QDialog):
     def _add_field(self, form, label, key_path, is_node_path=False):
         edit = QtWidgets.QLineEdit(self._value_at(key_path))
         self.fields[key_path] = edit
+        edit.editingFinished.connect(
+            lambda target=edit, path=key_path: self._commit_field(target, path)
+        )
         if not is_node_path:
             form.addRow(label, edit)
             return
@@ -726,18 +824,30 @@ class NodePathConfigDialog(QtWidgets.QDialog):
             return
         if picked:
             edit.setText(picked)
-            self._set_value_at(key_path, picked)
-            self.node_manager.node_config = self.node_config
-            config.save_json(config.config_path("node_paths.json"), self.node_config)
-            parent = self.parent()
-            if parent is not None and hasattr(parent, "_apply_node_config"):
-                parent._apply_node_config(self.node_config, save=False)
+            self._commit_field(edit, key_path)
             return
         QtWidgets.QMessageBox.information(
             self,
             "No Selected Node",
             "Select a node in Houdini's Network Editor first, then click Pick."
         )
+
+    def _commit_field(self, edit, key_path):
+        self._set_value_at(key_path, edit.text().strip())
+        self._publish_node_config(save=True)
+
+    def _publish_node_config(self, save=False):
+        self.node_manager.node_config = self.node_config
+        parent = self.parent()
+        if parent is None or not hasattr(parent, "_apply_node_config"):
+            return
+        parent._apply_node_config(self.node_config, save=save)
+        if save and hasattr(parent, "node_manager") and hasattr(parent, "_current_scene_tool_state"):
+            parent.node_manager.save_tool_state_to_scene(
+                parent._current_scene_tool_state()
+            )
+            if hasattr(parent, "_refresh_scene_role_name_edit"):
+                parent._refresh_scene_role_name_edit()
 
     def _set_value_at(self, key_path, value):
         target = self.node_config
@@ -747,10 +857,8 @@ class NodePathConfigDialog(QtWidgets.QDialog):
 
     def accept(self):
         for key_path, edit in self.fields.items():
-            target = self.node_config
-            for key in key_path[:-1]:
-                target = target.setdefault(key, {})
-            target[key_path[-1]] = edit.text().strip()
+            self._set_value_at(key_path, edit.text().strip())
+        self._publish_node_config(save=True)
         super(NodePathConfigDialog, self).accept()
 
 
@@ -1331,11 +1439,12 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         if parent is not None:
             self.setWindowFlags(self.windowFlags() | QtCore.Qt.Tool)
         self.setWindowTitle("Houdini Cloth Simulation Tool")
-        self.setMinimumSize(820, 600)
-        self.resize(1200, 820)
+        self.setMinimumSize(760, 540)
+        self.resize(1000, 720)
 
         self.rules = config.load_json(config.config_path("cloth_part_rules.json"), {})
         self.node_config = config.load_json(config.config_path("node_paths.json"), {})
+        self._apply_layout_window_defaults()
         self.vellum_config = config.load_json(config.config_path("vellum_params.json"), {})
         self.cloth_graphic_config = config.load_json(
             config.config_path("cloth_graphic_layout.json"),
@@ -1473,6 +1582,17 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         group = QtWidgets.QGroupBox("ABC Load")
         layout = QtWidgets.QGridLayout(group)
 
+        self.scene_role_edit = QtWidgets.QLineEdit(
+            self.node_manager.current_scene_role_name()
+        )
+        self.scene_role_edit.setPlaceholderText("Role root name, e.g. xuezu")
+        self.scene_role_edit.setToolTip(
+            "Updates standard nodes under /obj/<role>, /obj/<role>_cloth and /obj/<role>_hair."
+        )
+        self.btn_apply_scene_role = QtWidgets.QPushButton("Apply Role")
+        self.btn_apply_scene_role.setToolTip(
+            "Rename/create fixed project entry nodes from the role name and bind them to this HIP."
+        )
         self.abc_path_edit = QtWidgets.QLineEdit()
         self.abc_path_edit.setPlaceholderText("Alembic file path or leave empty to parse configured Houdini node")
         self.btn_browse_abc = QtWidgets.QPushButton("Browse")
@@ -1511,28 +1631,56 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.abc_status_label.setWordWrap(True)
         self.abc_status_label.setStyleSheet("QLabel { color: #bbbbbb; }")
 
-        layout.addWidget(self.abc_path_edit, 0, 0, 1, 5)
-        layout.addWidget(self.btn_browse_abc, 0, 5)
-        layout.addWidget(self.btn_load_abc, 0, 6)
-        layout.addWidget(self.btn_refresh_groups, 1, 0)
-        layout.addWidget(self.auto_classify_chk, 1, 1)
-        layout.addWidget(self.btn_build_hair_groups, 1, 2)
-        layout.setColumnStretch(3, 1)
-        layout.addWidget(self.btn_bind_scene_nodes, 1, 4)
-        layout.addWidget(self.btn_auto_locate_scene_nodes, 1, 5)
-        layout.addWidget(self.btn_config_nodes, 1, 6)
-        layout.addWidget(self.btn_validate_nodes, 1, 7)
-        layout.addWidget(self.hair_separate_abc_chk, 2, 0)
-        layout.addWidget(self.hair_abc_path_edit, 2, 1, 1, 2)
-        layout.addWidget(self.btn_browse_hair_abc, 2, 3)
-        layout.addWidget(self.btn_pick_hair_paths, 2, 4)
-        layout.addWidget(self.hair_group_level_combo, 2, 5)
-        layout.addWidget(self.abc_status_label, 3, 0, 1, 8)
+        layout.addWidget(QtWidgets.QLabel("Role"), 0, 0)
+        layout.addWidget(self.scene_role_edit, 0, 1, 1, 2)
+        layout.addWidget(self.btn_apply_scene_role, 0, 3)
+        layout.setColumnStretch(4, 1)
+        layout.addWidget(self.abc_path_edit, 1, 0, 1, 5)
+        layout.addWidget(self.btn_browse_abc, 1, 5)
+        layout.addWidget(self.btn_load_abc, 1, 6)
+        layout.addWidget(self.btn_refresh_groups, 2, 0)
+        layout.addWidget(self.auto_classify_chk, 2, 1)
+        layout.addWidget(self.btn_build_hair_groups, 2, 2)
+        layout.addWidget(self.btn_bind_scene_nodes, 2, 4)
+        layout.addWidget(self.btn_auto_locate_scene_nodes, 2, 5)
+        layout.addWidget(self.btn_config_nodes, 2, 6)
+        layout.addWidget(self.btn_validate_nodes, 2, 7)
+        layout.addWidget(self.hair_separate_abc_chk, 3, 0)
+        layout.addWidget(self.hair_abc_path_edit, 3, 1, 1, 2)
+        layout.addWidget(self.btn_browse_hair_abc, 3, 3)
+        layout.addWidget(self.btn_pick_hair_paths, 3, 4)
+        layout.addWidget(self.hair_group_level_combo, 3, 5)
+        layout.addWidget(self.abc_status_label, 4, 0, 1, 8)
         return group
 
     def _build_classification_layout(self):
-        splitter = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
-        splitter.setChildrenCollapsible(False)
+        if self._classification_layout_mode() == "legacy":
+            return self._build_classification_layout_legacy()
+        return self._build_classification_layout_panes()
+
+    def _classification_layout_mode(self):
+        mode = os.environ.get(
+            "HOUDINI_CLOTH_TOOL_ABC_LAYOUT",
+            self.node_config.get("abc_layout_mode", "panes")
+        )
+        mode = str(mode or "panes").strip().lower()
+        if mode in ("legacy", "old", "wide"):
+            return "legacy"
+        return "panes"
+
+    def _apply_layout_window_defaults(self):
+        if self._classification_layout_mode() == "legacy":
+            self.setMinimumSize(820, 600)
+            self.resize(1200, 820)
+            return
+        self.setMinimumSize(760, 540)
+        self.resize(1000, 720)
+
+    def _build_classification_layout_panes(self):
+        container = QtWidgets.QWidget()
+        outer = QtWidgets.QVBoxLayout(container)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(4)
 
         self.abc_list = self._make_path_tree("Parsed ABC")
         self.collision_list = self._make_list("Collision")
@@ -1541,6 +1689,11 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.btn_remove_collision = QtWidgets.QPushButton("Remove Selected")
         self.btn_remove_cloth = QtWidgets.QPushButton("Remove Selected")
         self.btn_remove_output = QtWidgets.QPushButton("Remove Selected")
+        self.btn_show_unassigned_cloth = QtWidgets.QPushButton("Show Unassigned")
+        self.btn_show_unassigned_cloth.setCheckable(True)
+        self.btn_show_unassigned_cloth.setToolTip(
+            "Filter the Cloth list to objects that are not assigned to any cloth part."
+        )
         self.btn_display_full_abc = QtWidgets.QPushButton("Display Full ABC")
         self.btn_display_collision = QtWidgets.QPushButton("Display Collision")
         self.btn_display_cloth = QtWidgets.QPushButton("Display Cloth")
@@ -1554,6 +1707,195 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.collision_list.layout().addWidget(self.btn_remove_collision)
         self.collision_list.layout().addWidget(self.btn_display_collision)
         self.collision_list.layout().addWidget(self.btn_iso_collision)
+        self.cloth_list.layout().addWidget(self.btn_show_unassigned_cloth)
+        self.cloth_list.layout().addWidget(self.btn_remove_cloth)
+        self.cloth_list.layout().addWidget(self.btn_display_cloth)
+        self.cloth_list.layout().addWidget(self.btn_iso_cloth)
+        self.output_list.layout().addWidget(self.btn_remove_output)
+        self.output_list.layout().addWidget(self.btn_display_output)
+        self.output_list.layout().addWidget(self.btn_iso_output)
+
+        self.part_list = self._make_list("Selected Part")
+        self.matched_output_list = self._make_list("Matched Output")
+        self.btn_show_unmatched_only = QtWidgets.QPushButton("Show Unmatched Only")
+        self.btn_show_unmatched_only.setCheckable(True)
+        self.btn_refresh_output_matches = QtWidgets.QPushButton("Refresh Output Matches")
+        self.btn_exclude_matched_output = QtWidgets.QPushButton("Exclude Selected Match")
+        self.btn_assign_matched_output = QtWidgets.QPushButton("Assign Selected Output")
+        self.btn_viewport_assign_output_match = QtWidgets.QPushButton("Viewport Assign Output")
+        self.btn_run_auto_match = QtWidgets.QPushButton("Run Auto Match For Selected")
+        self.btn_clear_manual_match = QtWidgets.QPushButton("Clear Manual Rule")
+        self.btn_build_vlp_warp = QtWidgets.QPushButton("Build VLP Warp")
+        self.matched_output_list.layout().addWidget(self.btn_show_unmatched_only)
+        self.matched_output_list.layout().addWidget(self.btn_refresh_output_matches)
+        self.matched_output_list.layout().addWidget(self.btn_exclude_matched_output)
+        self.matched_output_list.layout().addWidget(self.btn_assign_matched_output)
+        self.matched_output_list.layout().addWidget(self.btn_viewport_assign_output_match)
+        self.matched_output_list.layout().addWidget(self.btn_run_auto_match)
+        self.matched_output_list.layout().addWidget(self.btn_clear_manual_match)
+        self.matched_output_list.layout().addWidget(self.btn_build_vlp_warp)
+        self.part_summary_label = QtWidgets.QLabel("No active cloth part.")
+        self.part_summary_label.setWordWrap(True)
+        self.part_summary_label.setStyleSheet("QLabel { color: #bbbbbb; }")
+        self.output_match_mode_combo = QtWidgets.QComboBox()
+        self.output_match_mode_combo.addItem("Exact basename only", "exact")
+        self.output_match_mode_combo.addItem("Exact, then strip suffix", "exact_suffix")
+        self.output_match_mode_combo.addItem("Relaxed best match", "relaxed")
+        match_index = self.output_match_mode_combo.findData(self.data.output_match_mode)
+        self.output_match_mode_combo.setCurrentIndex(match_index if match_index >= 0 else 1)
+        self.btn_edit_output_match_rules = QtWidgets.QPushButton("Edit Rules...")
+        match_layout = QtWidgets.QHBoxLayout()
+        match_layout.addWidget(QtWidgets.QLabel("Output Match"))
+        match_layout.addWidget(self.output_match_mode_combo, 1)
+        match_layout.addWidget(self.btn_edit_output_match_rules)
+        self.btn_remove_from_part = QtWidgets.QPushButton("Remove Selected")
+        self.btn_build_active_part_nodes = QtWidgets.QPushButton("Build Active Part Nodes")
+        self.btn_build_all_part_nodes = QtWidgets.QPushButton("Build All Part Nodes")
+        self.part_list.layout().addLayout(match_layout)
+        self.part_list.layout().addWidget(self.part_summary_label)
+        self.part_list.layout().addWidget(self.btn_remove_from_part)
+        self.part_list.layout().addWidget(self.btn_display_part)
+        self.part_list.layout().addWidget(self.btn_iso_part)
+        self.part_list.layout().addWidget(self.btn_build_active_part_nodes)
+        self.part_list.layout().addWidget(self.btn_build_all_part_nodes)
+
+        part_button_widget = QtWidgets.QWidget()
+        self.part_button_layout = QtWidgets.QVBoxLayout(part_button_widget)
+        self.part_button_layout.setContentsMargins(4, 4, 4, 4)
+        part_button_widget.setMinimumWidth(280)
+        action_scroll = QtWidgets.QScrollArea()
+        action_scroll.setWidgetResizable(True)
+        action_scroll.setWidget(part_button_widget)
+        action_scroll.setMinimumWidth(230)
+        action_scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
+        action_scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
+        action_scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+
+        preset_bar = QtWidgets.QHBoxLayout()
+        preset_bar.setContentsMargins(0, 0, 0, 0)
+        self.btn_layout_step_classify = QtWidgets.QPushButton("1 Classify")
+        self.btn_layout_step_parts = QtWidgets.QPushButton("2 Cloth → Part")
+        self.btn_layout_step_match = QtWidgets.QPushButton("3 Output Match")
+        self.btn_layout_step_all = QtWidgets.QPushButton("All Panes")
+        preset_bar.addWidget(QtWidgets.QLabel("Pane Preset"))
+        preset_bar.addWidget(self.btn_layout_step_classify)
+        preset_bar.addWidget(self.btn_layout_step_parts)
+        preset_bar.addWidget(self.btn_layout_step_match)
+        preset_bar.addWidget(self.btn_layout_step_all)
+        preset_bar.addStretch()
+        outer.addLayout(preset_bar)
+
+        self.classification_splitter = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
+        self.classification_splitter.setChildrenCollapsible(False)
+        self.assignment_panes = {
+            "parsed": CollapsiblePane("Parsed ABC", self.abc_list),
+            "collision": CollapsiblePane("Collision", self.collision_list),
+            "cloth": CollapsiblePane("Cloth", self.cloth_list),
+            "actions": CollapsiblePane(
+                "Parts / Operations",
+                action_scroll,
+                collapsible=False,
+                fixed_width=240
+            ),
+            "selected": CollapsiblePane("Selected Part", self.part_list, fixed_width=230),
+            "matched": CollapsiblePane("Matched Output", self.matched_output_list),
+            "output": CollapsiblePane("Output", self.output_list),
+        }
+        self.assignment_pane_sizes = {
+            "parsed": 360,
+            "collision": 180,
+            "cloth": 260,
+            "actions": 240,
+            "selected": 230,
+            "matched": 300,
+            "output": 260,
+        }
+        self.assignment_pane_order = [
+            "parsed",
+            "collision",
+            "cloth",
+            "actions",
+            "selected",
+            "matched",
+            "output",
+        ]
+        for key in self.assignment_pane_order:
+            self.classification_splitter.addWidget(self.assignment_panes[key])
+        outer.addWidget(self.classification_splitter, 1)
+
+        self.btn_layout_step_classify.clicked.connect(
+            lambda: self._apply_assignment_pane_preset("classify")
+        )
+        self.btn_layout_step_parts.clicked.connect(
+            lambda: self._apply_assignment_pane_preset("parts")
+        )
+        self.btn_layout_step_match.clicked.connect(
+            lambda: self._apply_assignment_pane_preset("match")
+        )
+        self.btn_layout_step_all.clicked.connect(
+            lambda: self._apply_assignment_pane_preset("all")
+        )
+        self._apply_assignment_pane_preset("classify")
+        return container
+
+    def _apply_assignment_pane_preset(self, preset_name):
+        panes = getattr(self, "assignment_panes", {})
+        if not panes:
+            return
+        presets = {
+            "classify": ("parsed", "collision", "cloth", "output"),
+            "parts": ("parsed", "cloth", "actions", "selected"),
+            "match": ("actions", "selected", "matched", "output"),
+            "all": tuple(getattr(self, "assignment_pane_order", ())),
+        }
+        visible = set(presets.get(preset_name, presets["classify"]))
+        sizes = []
+        for key in self.assignment_pane_order:
+            pane = panes.get(key)
+            if pane is None:
+                continue
+            collapsed = key not in visible and pane.is_collapsible()
+            pane.set_collapsed(collapsed)
+            if collapsed:
+                sizes.append(pane.preferred_width(True))
+            else:
+                sizes.append(
+                    self.assignment_pane_sizes.get(key, pane.preferred_width(False))
+                )
+        splitter = getattr(self, "classification_splitter", None)
+        if splitter is not None and sizes:
+            splitter.setSizes(sizes)
+
+    def _build_classification_layout_legacy(self):
+        splitter = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
+        splitter.setChildrenCollapsible(False)
+
+        self.abc_list = self._make_path_tree("Parsed ABC")
+        self.collision_list = self._make_list("Collision")
+        self.cloth_list = self._make_list("Cloth")
+        self.output_list = self._make_list("Output")
+        self.btn_remove_collision = QtWidgets.QPushButton("Remove Selected")
+        self.btn_remove_cloth = QtWidgets.QPushButton("Remove Selected")
+        self.btn_remove_output = QtWidgets.QPushButton("Remove Selected")
+        self.btn_show_unassigned_cloth = QtWidgets.QPushButton("Show Unassigned")
+        self.btn_show_unassigned_cloth.setCheckable(True)
+        self.btn_show_unassigned_cloth.setToolTip(
+            "Filter the Cloth list to objects that are not assigned to any cloth part."
+        )
+        self.btn_display_full_abc = QtWidgets.QPushButton("Display Full ABC")
+        self.btn_display_collision = QtWidgets.QPushButton("Display Collision")
+        self.btn_display_cloth = QtWidgets.QPushButton("Display Cloth")
+        self.btn_display_output = QtWidgets.QPushButton("Display Output")
+        self.btn_display_part = QtWidgets.QPushButton("Display Active Part")
+        self.btn_iso_collision = QtWidgets.QPushButton("Iso Selected")
+        self.btn_iso_cloth = QtWidgets.QPushButton("Iso Selected")
+        self.btn_iso_output = QtWidgets.QPushButton("Iso Selected")
+        self.btn_iso_part = QtWidgets.QPushButton("Iso Selected")
+        self.abc_list.layout().addWidget(self.btn_display_full_abc)
+        self.collision_list.layout().addWidget(self.btn_remove_collision)
+        self.collision_list.layout().addWidget(self.btn_display_collision)
+        self.collision_list.layout().addWidget(self.btn_iso_collision)
+        self.cloth_list.layout().addWidget(self.btn_show_unassigned_cloth)
         self.cloth_list.layout().addWidget(self.btn_remove_cloth)
         self.cloth_list.layout().addWidget(self.btn_display_cloth)
         self.cloth_list.layout().addWidget(self.btn_iso_cloth)
@@ -1667,6 +2009,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
 
         layout = QtWidgets.QHBoxLayout()
         self.cloth_map = ClothPartMapWidget()
+        self.cloth_map.setMinimumWidth(300)
         self.cloth_map.set_layout_zones(self.cloth_graphic_zones)
         layout.addWidget(self.cloth_map, 2)
         layout.addWidget(self._build_node_flow_group(), 3)
@@ -1739,6 +2082,27 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         controls.addWidget(self.vlp_mult_spin)
         controls.addStretch()
         layout.addLayout(controls)
+
+        solver_controls = QtWidgets.QHBoxLayout()
+        solver_controls.addWidget(QtWidgets.QLabel("Solver Input"))
+        self.solver_input_mode_combo = QtWidgets.QComboBox()
+        self.solver_input_mode_combo.addItem("Active Part", "active_part")
+        self.solver_input_mode_combo.addItem("Selected Parts", "selected_parts")
+        self.solver_input_mode_combo.addItem("All Parts", "all_parts")
+        solver_mode = self.node_manager.get_solver_input_mode()
+        solver_index = self.solver_input_mode_combo.findData(solver_mode)
+        self.solver_input_mode_combo.setCurrentIndex(solver_index if solver_index >= 0 else 0)
+        self.btn_choose_solver_input_parts = QtWidgets.QPushButton("Choose Parts")
+        self.solver_input_parts_label = QtWidgets.QLabel("Parts: —")
+        self.solver_input_parts_label.setMinimumWidth(140)
+        self.solver_input_parts_label.setStyleSheet("QLabel { color: #bbbbbb; }")
+        self.btn_update_solver_input = QtWidgets.QPushButton("Update Solver Input")
+        solver_controls.addWidget(self.solver_input_mode_combo)
+        solver_controls.addWidget(self.btn_choose_solver_input_parts)
+        solver_controls.addWidget(self.solver_input_parts_label, 1)
+        solver_controls.addWidget(self.btn_update_solver_input)
+        solver_controls.addStretch()
+        layout.addLayout(solver_controls)
 
         self.node_flow_status_label = QtWidgets.QLabel("Build the active flow to create/update nodes.")
         self.node_flow_status_label.setWordWrap(True)
@@ -2049,6 +2413,8 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.btn_browse_abc.clicked.connect(self._on_browse_abc)
         self.btn_load_abc.clicked.connect(self._on_load_abc)
         self.btn_refresh_groups.clicked.connect(self._on_refresh_groups)
+        self.btn_apply_scene_role.clicked.connect(self._on_apply_scene_role)
+        self.scene_role_edit.editingFinished.connect(self._on_scene_role_edit_finished)
         self.btn_bind_scene_nodes.clicked.connect(self._on_bind_scene_nodes)
         self.btn_auto_locate_scene_nodes.clicked.connect(self._on_auto_locate_scene_nodes)
         self.btn_config_nodes.clicked.connect(self._on_config_nodes)
@@ -2093,6 +2459,13 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.btn_refresh_node_flow.clicked.connect(self._refresh_node_flow_table)
         self.attach_constraint_chk.toggled.connect(self._on_attach_constraint_toggled)
         self.vlp_mult_spin.valueChanged.connect(self._on_vlp_mult_changed)
+        self.solver_input_mode_combo.currentIndexChanged.connect(
+            self._on_solver_input_mode_changed
+        )
+        self.btn_choose_solver_input_parts.clicked.connect(
+            self._on_choose_solver_input_parts
+        )
+        self.btn_update_solver_input.clicked.connect(self._on_update_solver_input)
         self.node_flow_map.nodeSelected.connect(self._on_node_flow_graphic_selected)
         self.parameter_part_combo.currentIndexChanged.connect(self._on_parameter_part_combo_changed)
         self.btn_customize_cloth_graphic.clicked.connect(self._on_customize_cloth_graphic)
@@ -2113,6 +2486,9 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.btn_remove_collision.clicked.connect(self._on_remove_from_collision)
         self.btn_remove_cloth.clicked.connect(self._on_remove_from_cloth)
         self.btn_remove_output.clicked.connect(self._on_remove_from_output)
+        self.btn_show_unassigned_cloth.toggled.connect(
+            lambda checked: self._refresh_cloth_assignment_view()
+        )
         self.btn_remove_from_part.clicked.connect(self._on_remove_from_part)
         self.btn_display_full_abc.clicked.connect(self._on_display_full_abc)
         self.btn_display_collision.clicked.connect(self._on_display_collision)
@@ -2300,8 +2676,8 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.cloth_graphic_zones = []
         for index, part_name in enumerate(part_names):
             display_path = self.node_manager.get_part_display_node_path(part_name)
-            if not display_path or not self.node_manager.display_node(display_path):
-                self._log("Skipped graphic capture for {}: no display node.".format(part_name))
+            if not display_path or self.node_manager.get_node(display_path) is None:
+                self._log("Skipped graphic capture for {}: no display null.".format(part_name))
                 continue
             self._frame_viewport_for_graphic_capture(display_path)
             QtWidgets.QApplication.processEvents()
@@ -2417,16 +2793,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             active_path = active_node.path()
         except Exception:
             active_path = ""
-        part_names = set(self.data.cloth_parts.keys())
-        for zone in self.cloth_graphic_zones:
-            part_name = zone.get("part", "")
-            if part_name:
-                part_names.add(part_name)
-        for part_name in part_names:
-            display_path = self.node_manager.get_part_display_node_path(part_name)
-            node = self.node_manager.get_node(display_path)
-            if node is None:
-                continue
+        for node in self._graphic_capture_template_nodes_in_current_geo(active_node):
             try:
                 if node.path() == active_path:
                     continue
@@ -2436,6 +2803,41 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
                 node.setTemplateFlag(False)
             except Exception:
                 pass
+
+    def _graphic_capture_template_nodes_in_current_geo(self, active_node):
+        try:
+            parent = active_node.parent()
+        except Exception:
+            parent = None
+        if parent is None:
+            return []
+        nodes = []
+        seen = set()
+        stack = []
+        try:
+            stack.extend(parent.children())
+        except Exception:
+            return nodes
+        while stack:
+            node = stack.pop(0)
+            self._append_unique_houdini_node(nodes, seen, node)
+            try:
+                stack.extend(node.children())
+            except Exception:
+                pass
+        return nodes
+
+    def _append_unique_houdini_node(self, result, seen, node):
+        if node is None:
+            return
+        try:
+            path = node.path()
+        except Exception:
+            return
+        if path in seen:
+            return
+        seen.add(path)
+        result.append(node)
 
     def _remove_graphic_capture_hud(self, pixmap):
         """Crop the common Houdini viewport camera/HUD text area before fitting art."""
@@ -2709,17 +3111,20 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             return
         built = 0
         for part_name in sorted(self.data.cloth_parts):
-            if self._build_part_nodes(part_name, log=False):
+            if self._build_part_nodes(part_name, log=False, update_solver_input=False):
                 built += 1
+        self._update_solver_input_from_ui(log=False)
         self._log("Built cloth nodes for {} part(s).".format(built))
 
-    def _build_part_nodes(self, part_name, log=True):
+    def _build_part_nodes(self, part_name, log=True, update_solver_input=True):
         if not part_name:
             return False
         object_paths = self.data.cloth_parts.get(part_name, [])
         result = self.node_manager.sync_part_nodes(part_name, object_paths)
         flow_nodes = self.node_manager.ensure_part_flow_nodes(part_name)
         self.node_manager.ensure_part_network_box(part_name)
+        if update_solver_input:
+            self.node_manager.ensure_solver_input_nodes(self.data.active_part)
         self._sync_node_config_from_manager(save=True)
         self._refresh_part_list()
         self._refresh_node_flow_table()
@@ -2892,8 +3297,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             return
         located = self.node_manager.auto_locate_scene_nodes()
         self.node_config = self.node_manager.node_config
-        self.node_manager.sync_existing_part_nodes_from_scene()
-        self.node_config = self.node_manager.node_config
+        self._refresh_scene_role_name_edit()
         if located.get("updated"):
             self._log("Auto-located {} scene node role(s).".format(
                 len(located["updated"])
@@ -2905,12 +3309,19 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         scene_state = self.node_manager.load_tool_state_from_scene()
         if scene_state:
             self._apply_scene_tool_state(scene_state)
+            self.node_manager.sync_existing_part_nodes_from_scene(
+                allowed_parts=self.data.cloth_parts.keys(),
+                import_unknown=False
+            )
+            self.node_config = self.node_manager.node_config
             self._last_houdini_groups = self.node_manager.read_classification_nodes(
                 self.data.all_objects
             )
             self._refresh_assignment_widgets_after_restore()
             self._log("Restored tool state from current Houdini scene.")
             return
+        self.node_manager.sync_existing_part_nodes_from_scene()
+        self.node_config = self.node_manager.node_config
         objects = []
         source_path = self.abc_path_edit.text().strip()
         try:
@@ -2933,12 +3344,13 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
 
         self.data.all_objects = objects
         values = self.node_manager.read_classification_nodes(objects)
-        self._apply_houdini_groups(values)
+        self._apply_houdini_groups(values, allow_new_parts=True)
         self._last_houdini_groups = values
         self._refresh_assignment_widgets_after_restore()
         self._log("Restored assignment state from current Houdini nodes.")
 
     def _apply_scene_tool_state(self, state):
+        state_has_cloth_parts = "cloth_parts" in state
         self.data.abc_path = state.get("abc_path", "")
         self.abc_path_edit.setText(self.data.abc_path)
         self.data.all_objects = list(state.get("all_objects", []))
@@ -2962,6 +3374,10 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.version_data = list(state.get("version_data", []) or [])
         self.version_base_state = state.get("version_base_state")
         self.version_signature = state.get("version_signature", "")
+        solver_input_state = state.get("solver_input", {}) or {}
+        if solver_input_state:
+            self.node_config.setdefault("solver_input", {}).update(solver_input_state)
+            self.node_manager.node_config = self.node_config
         if not self.data.abc_path:
             abc_path = self.node_manager.get_abc_file_path()
             if abc_path:
@@ -2979,6 +3395,8 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             if not self.data.output_objects and "output" in values:
                 self.data.output_objects = self._normalized_object_paths(values["output"])
             for part_name, object_paths in values.get("parts", {}).items():
+                if state_has_cloth_parts and part_name not in self.data.cloth_parts:
+                    continue
                 if not self.data.cloth_parts.get(part_name):
                     self.data.cloth_parts[part_name] = self._normalized_object_paths(object_paths)
         self.node_manager.set_output_match_manual(
@@ -2999,8 +3417,6 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
                 return
 
     def _refresh_assignment_widgets_after_restore(self):
-        for part_name in self.node_config.get("parts", {}):
-            self.data.cloth_parts.setdefault(part_name, [])
         if not self.data.active_part or self.data.active_part not in self.data.cloth_parts:
             non_empty = [
                 part for part, paths in sorted(self.data.cloth_parts.items())
@@ -3032,13 +3448,95 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         for key, path in missing:
             self._log("Missing node: {} -> {}".format(key, path))
 
+    def _refresh_scene_role_name_edit(self):
+        if not hasattr(self, "scene_role_edit"):
+            return
+        role_name = self.node_manager.current_scene_role_name()
+        self.scene_role_edit.blockSignals(True)
+        self.scene_role_edit.setText(role_name)
+        self.scene_role_edit.blockSignals(False)
+
+    def _sync_scene_role_name_from_edit(self, sync_role_info=False, save_scene_state=False):
+        if not hasattr(self, "scene_role_edit"):
+            return self.node_manager.current_scene_role_name()
+        raw_role_name = self.scene_role_edit.text().strip()
+        role_name = self.node_manager._safe_optional_name(raw_role_name)
+        if role_name:
+            if raw_role_name != role_name:
+                self.scene_role_edit.blockSignals(True)
+                self.scene_role_edit.setText(role_name)
+                self.scene_role_edit.blockSignals(False)
+            self.node_config["scene_role_name"] = role_name
+            self.node_manager.node_config = self.node_config
+            if sync_role_info:
+                self.node_manager.sync_scene_role_info_node(role_name)
+                self.node_config = self.node_manager.node_config
+            if save_scene_state:
+                self.node_manager.save_tool_state_to_scene(
+                    self._current_scene_tool_state()
+                )
+        return role_name
+
+    def _on_scene_role_edit_finished(self):
+        self._sync_scene_role_name_from_edit(
+            sync_role_info=True,
+            save_scene_state=True
+        )
+
+    def _on_apply_scene_role(self):
+        role_name = self.scene_role_edit.text().strip()
+        if not role_name:
+            self._log("Set a role name before applying the role template.")
+            return
+        result = self.node_manager.apply_scene_role_template(
+            role_name,
+            rename_scene_nodes=True,
+            create_missing=True,
+            bind_roles=True
+        )
+        self.node_config = self.node_manager.node_config
+        self._sync_node_config_from_manager(save=True)
+        self._refresh_scene_role_name_edit()
+        renamed = len(result.get("renamed", {}))
+        created = len(result.get("created", {}))
+        bound = len(result.get("bound", {}))
+        self._log(
+            "Applied role '{}' (renamed {} root node(s), created {} fixed node(s), bound {} role(s)).".format(
+                result.get("role_name", role_name),
+                renamed,
+                created,
+                bound
+            )
+        )
+        if result.get("rename_skipped"):
+            self._log("Role root rename skipped: {}".format(
+                ", ".join(
+                    "{} ({})".format(name, reason)
+                    for name, reason in sorted(result["rename_skipped"].items())
+                )
+            ))
+        if result.get("missing"):
+            self._log("Role template could not create: {}".format(
+                ", ".join(result["missing"])
+            ))
+        if result.get("bind_missing"):
+            self._log("Role binding skipped missing roles: {}".format(
+                ", ".join(result["bind_missing"])
+            ))
+        self._on_validate_nodes()
+
     def _on_bind_scene_nodes(self):
+        self._sync_scene_role_name_from_edit(sync_role_info=True)
         result = self.node_manager.bind_scene_node_roles()
         self.node_config = self.node_manager.node_config
-        self.node_manager.sync_existing_part_nodes_from_scene()
+        self.node_manager.sync_existing_part_nodes_from_scene(
+            allowed_parts=self.data.cloth_parts.keys(),
+            import_unknown=False
+        )
         saved_state = self.node_manager.save_tool_state_to_scene(
             self._current_scene_tool_state()
         )
+        self._refresh_scene_role_name_edit()
         bound = result.get("bound", {})
         missing = result.get("missing", [])
         self._log("Bound {} scene node role(s) into this HIP{}.".format(
@@ -3055,8 +3553,10 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             ))
 
     def _on_auto_locate_scene_nodes(self):
+        self._sync_scene_role_name_from_edit()
         result = self.node_manager.auto_locate_scene_nodes()
         self.node_config = self.node_manager.node_config
+        self._refresh_scene_role_name_edit()
         updated = result.get("updated", {})
         if updated:
             self._log("Auto-located {} scene node role(s).".format(len(updated)))
@@ -3175,6 +3675,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             self._log("Select a cloth part before building the node flow.")
             return
         flow_nodes = self.node_manager.ensure_part_flow_nodes(self.data.active_part)
+        self._update_solver_input_from_ui(log=False)
         self._sync_node_config_from_manager()
         self._refresh_node_flow_table()
         self._refresh_native_parm_nodes()
@@ -3183,6 +3684,164 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             self.data.active_part,
             created
         ))
+
+    def _on_solver_input_mode_changed(self, index):
+        mode = self.solver_input_mode_combo.itemData(index) if index >= 0 else "active_part"
+        self.node_manager.set_solver_input_mode(mode)
+        if (
+                mode == "selected_parts"
+                and not self.node_manager.get_solver_input_selected_parts()
+                and self.data.active_part):
+            self.node_manager.set_solver_input_selected_parts([self.data.active_part])
+        self.node_config = self.node_manager.node_config
+        self._save_part_configs()
+        self._refresh_node_flow_table()
+
+    def _on_choose_solver_input_parts(self):
+        part_names = sorted(self.data.cloth_parts)
+        if not part_names:
+            self._log("No cloth parts available for solver input.")
+            return
+        selected = set(self.node_manager.get_solver_input_selected_parts())
+        if not selected and self.data.active_part:
+            selected.add(self.data.active_part)
+
+        dialog = QtWidgets.QDialog(self)
+        dialog.setWindowTitle("Choose Solver Input Parts")
+        layout = QtWidgets.QVBoxLayout(dialog)
+        hint = QtWidgets.QLabel(
+            "Checked parts will be connected to merge_solver_input in the listed order."
+        )
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+
+        list_widget = QtWidgets.QListWidget()
+        list_widget.setSelectionMode(QtWidgets.QAbstractItemView.NoSelection)
+        for part_name in part_names:
+            item = QtWidgets.QListWidgetItem(part_name)
+            item.setFlags(item.flags() | QtCore.Qt.ItemIsUserCheckable)
+            item.setCheckState(
+                QtCore.Qt.Checked if part_name in selected else QtCore.Qt.Unchecked
+            )
+            item.setData(QtCore.Qt.UserRole, part_name)
+            list_widget.addItem(item)
+        layout.addWidget(list_widget)
+
+        quick_row = QtWidgets.QHBoxLayout()
+        btn_active = QtWidgets.QPushButton("Active Only")
+        btn_all = QtWidgets.QPushButton("All")
+        btn_clear = QtWidgets.QPushButton("Clear")
+        quick_row.addWidget(btn_active)
+        quick_row.addWidget(btn_all)
+        quick_row.addWidget(btn_clear)
+        quick_row.addStretch()
+        layout.addLayout(quick_row)
+
+        def set_checked(names):
+            checked = set(names or [])
+            for index in range(list_widget.count()):
+                item = list_widget.item(index)
+                item.setCheckState(
+                    QtCore.Qt.Checked
+                    if item.data(QtCore.Qt.UserRole) in checked
+                    else QtCore.Qt.Unchecked
+                )
+
+        btn_active.clicked.connect(
+            lambda: set_checked([self.data.active_part] if self.data.active_part else [])
+        )
+        btn_all.clicked.connect(lambda: set_checked(part_names))
+        btn_clear.clicked.connect(lambda: set_checked([]))
+
+        buttons = QtWidgets.QDialogButtonBox(
+            QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
+        )
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+
+        if dialog.exec_() != QtWidgets.QDialog.Accepted:
+            return
+
+        selected_parts = []
+        for index in range(list_widget.count()):
+            item = list_widget.item(index)
+            if item.checkState() == QtCore.Qt.Checked:
+                selected_parts.append(item.data(QtCore.Qt.UserRole))
+        self.node_manager.set_solver_input_mode("selected_parts")
+        self.node_manager.set_solver_input_selected_parts(selected_parts)
+        self.node_config = self.node_manager.node_config
+        self._save_part_configs()
+        self._refresh_node_flow_table()
+        self._log(
+            "Selected {} part(s) for solver input. Click Update Solver Input to reconnect merge_solver_input.".format(
+                len(selected_parts)
+            )
+        )
+
+    def _on_update_solver_input(self):
+        self._update_solver_input_from_ui(log=True)
+
+    def _update_solver_input_from_ui(self, log=True):
+        result = self.node_manager.ensure_solver_input_nodes(self.data.active_part)
+        top_result = self._sync_part_cache_top_nodes_from_ui(log=False)
+        self._sync_node_config_from_manager(save=True)
+        if not log:
+            return result
+        if result.get("created"):
+            self._log(
+                "Updated solver input: {} part(s), mode={}, null={}.".format(
+                    len(result.get("parts", [])),
+                    result.get("mode", ""),
+                    result.get("null", "")
+                )
+            )
+            if top_result:
+                self._log(
+                    "Synced {} part File Cache TOP fetch node(s); enabled: {}.".format(
+                        len(top_result.get("part_cache_fetches", {})),
+                        ", ".join(top_result.get("enabled_parts", [])) or "none"
+                    )
+                )
+        else:
+            self._log(
+                "Solver input was not updated. Check active/selected/all parts, solver node, and part pack nodes."
+            )
+        return result
+
+    def _sync_part_cache_top_nodes_from_ui(self, log=True):
+        top_network_path = self.node_config.get("top_network", "")
+        if not top_network_path:
+            return {}
+        try:
+            top_network = self.node_manager.get_node(top_network_path)
+            wedge = None
+            downstream_fetch = None
+            if top_network is not None:
+                wedge_node = top_network.node("cloth_tool_wedge")
+                if wedge_node is not None and wedge_node.type().name() == "wedge":
+                    wedge = wedge_node
+                fetch_node = top_network.node("cloth_tool_ropfetch")
+                if fetch_node is not None and fetch_node.type().name() == "ropfetch":
+                    downstream_fetch = fetch_node
+            result = self.node_manager.sync_part_cloth_cache_top_nodes(
+                self.data.active_part,
+                top_network=top_network,
+                wedge=wedge,
+                downstream_fetch=downstream_fetch
+            )
+        except Exception as error:
+            if log:
+                self._log("Unable to sync part File Cache TOP fetch nodes: {}".format(error))
+            return {}
+        if log:
+            self._log(
+                "Synced {} part File Cache TOP fetch node(s); enabled: {}.".format(
+                    len(result.get("part_cache_fetches", {})),
+                    ", ".join(result.get("enabled_parts", [])) or "none"
+                )
+            )
+        return result
 
     def _refresh_node_flow_table(self):
         if not hasattr(self, "node_flow_status_label"):
@@ -3193,6 +3852,13 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         )
         self.attach_constraint_chk.blockSignals(True)
         self.vlp_mult_spin.blockSignals(True)
+        self.solver_input_mode_combo.blockSignals(True)
+        solver_index = self.solver_input_mode_combo.findData(
+            self.node_manager.get_solver_input_mode()
+        )
+        self.solver_input_mode_combo.setCurrentIndex(solver_index if solver_index >= 0 else 0)
+        self.solver_input_mode_combo.blockSignals(False)
+        self._refresh_solver_input_part_controls()
         if not active_part:
             self.attach_constraint_chk.setChecked(False)
             self.vlp_mult_spin.setValue(1.0)
@@ -3243,6 +3909,33 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.node_flow_status_label.setText(status)
         self.attach_constraint_chk.blockSignals(False)
         self.vlp_mult_spin.blockSignals(False)
+
+    def _refresh_solver_input_part_controls(self):
+        if not hasattr(self, "solver_input_parts_label"):
+            return
+        mode = self.node_manager.get_solver_input_mode()
+        selected_parts = self.node_manager.get_solver_input_selected_parts()
+        if hasattr(self, "btn_choose_solver_input_parts"):
+            self.btn_choose_solver_input_parts.setEnabled(mode == "selected_parts")
+        if mode == "active_part":
+            parts = [self.data.active_part] if self.data.active_part else []
+            label = "Parts: {}".format(", ".join(parts) if parts else "—")
+        elif mode == "all_parts":
+            label = "Parts: All ({})".format(len(self.data.cloth_parts))
+        else:
+            valid_parts = [part for part in selected_parts if part in self.data.cloth_parts]
+            missing_parts = [part for part in selected_parts if part not in self.data.cloth_parts]
+            if valid_parts:
+                names = ", ".join(valid_parts[:3])
+                if len(valid_parts) > 3:
+                    names += " +{}".format(len(valid_parts) - 3)
+            else:
+                names = "—"
+            label = "Parts: {}".format(names)
+            if missing_parts:
+                label += " (missing: {})".format(", ".join(missing_parts[:2]))
+        self.solver_input_parts_label.setText(label)
+        self.solver_input_parts_label.setToolTip(label)
 
     def _on_node_flow_graphic_selected(self, key):
         if key == "attribute_paint":
@@ -3335,12 +4028,12 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self._log("Opened node path configuration. Select nodes in Houdini, then click Pick.")
 
     def _on_node_config_dialog_saved(self, dialog):
-        # Node picks describe this HIP.  Bind them immediately to the scene
-        # instead of replacing the reusable JSON template with one scene's
-        # absolute paths.
-        self._apply_node_config(dialog.node_config, save=False)
+        # Configure Nodes is the explicit template-editing surface: keep the
+        # dialog state and node_paths.json in lockstep, then bind the same
+        # paths into the current HIP.
+        self._apply_node_config(dialog.node_config, save=True)
         self._on_bind_scene_nodes()
-        self._log("Saved current-scene node bindings; JSON template unchanged.")
+        self._log("Saved Configure Nodes to node_paths.json and bound this HIP.")
         self._on_validate_nodes()
 
     def _apply_node_config(self, node_config, save=False):
@@ -3435,6 +4128,8 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         node_parts = self.node_config.setdefault("parts", {})
         node_parts[new_name] = node_parts.pop(old_name, self._default_part_node_config())
         self.node_manager.node_config = self.node_config
+        self.node_manager.rename_solver_input_part(old_name, new_name)
+        self.node_config = self.node_manager.node_config
         self.node_manager.rename_part_nodes(old_name, new_name)
         self._save_part_configs()
         self._refresh_part_buttons()
@@ -3466,6 +4161,8 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.rules.setdefault("cloth_parts", {}).pop(part_name, None)
         self.node_config.setdefault("parts", {}).pop(part_name, None)
         self.node_manager.node_config = self.node_config
+        self.node_manager.remove_solver_input_part(part_name)
+        self.node_config = self.node_manager.node_config
         self._save_part_configs()
         self._refresh_part_buttons()
         self._sync_cloth_graphic_widgets()
@@ -3493,6 +4190,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             "attribute_paint": "",
             "attribute_paint_name_parm": "attribname1",
             "vlp_trans": "",
+            "cloth_cache": "",
             "time_blend": "",
             "point_velocity": "",
             "primitive_group": "",
@@ -3515,9 +4213,6 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         }
 
     def _save_part_configs(self):
-        config.save_json(config.config_path("cloth_part_rules.json"), self.rules)
-        if not self.node_manager.has_scene_role_bindings():
-            config.save_json(config.config_path("node_paths.json"), self.node_config)
         self.node_manager.save_tool_state_to_scene(self._current_scene_tool_state())
 
     def _rename_cloth_graphic_part(self, old_name, new_name):
@@ -3560,12 +4255,13 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         if panel is not None:
             panel.sync_from_owner()
 
-    def _sync_node_config_from_manager(self, save=True):
+    def _sync_node_config_from_manager(self, save=True, save_template=False):
         self.node_config = self.node_manager.node_config
         if save:
-            if not self.node_manager.has_scene_role_bindings():
+            if save_template:
                 config.save_json(config.config_path("node_paths.json"), self.node_config)
             self.node_manager.save_tool_state_to_scene(self._current_scene_tool_state())
+        self._refresh_scene_role_name_edit()
         self._refresh_node_flow_table()
 
     def _current_scene_tool_state(self):
@@ -3589,6 +4285,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             "version_data": list(self.version_data or []),
             "version_base_state": self.version_base_state,
             "version_signature": self.version_signature,
+            "solver_input": dict(self.node_config.get("solver_input", {}) or {}),
         }
 
     def _on_add_to_collision(self):
@@ -3842,19 +4539,32 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
     def _viewport_pick_group(self, target_group):
         abc_group = target_group if target_group in ("collision", "output") else "cloth"
         candidates = None
+        mode = self._viewport_pick_mode()
+        source_node_path = None
+        source_label = "full ABC"
         if target_group == "part":
-            candidates = self.data.cloth_objects
+            candidates, source_label, source_node_path = self._part_viewport_pick_scope(mode)
+            if candidates is None:
+                return
+            if not candidates:
+                self._log(
+                    "No viewport pick candidates for {} in {} mode.".format(
+                        self.data.active_part,
+                        mode
+                    )
+                )
+                return
         object_paths = self._viewport_pick_candidates(
             abc_group,
             candidates,
             "Select geometry from {} for {}".format(
-                "Cloth list" if target_group == "part" else "full ABC",
+                source_label if target_group == "part" else "full ABC",
                 self.data.active_part if target_group == "part" else target_group
-            )
+            ),
+            source_node_path=source_node_path
         )
         if object_paths is None:
             return
-        mode = self._viewport_pick_mode()
         if target_group == "collision":
             current_paths = self.data.collision_objects
             self.data.collision_objects = self._apply_viewport_pick_mode(
@@ -3891,8 +4601,45 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             mode, len(object_paths), target_group
         ))
 
-    def _viewport_pick_candidates(self, abc_group, candidates, prompt):
-        node_path = self.node_manager.get_abc_group_node_path(abc_group)
+    def _part_viewport_pick_scope(self, mode):
+        active_part = self.data.active_part
+        if not active_part:
+            return None, "", None
+        current_part_paths = self._normalized_object_paths(
+            self.data.cloth_parts.get(active_part, [])
+        )
+        cloth_paths = self._normalized_object_paths(self.data.cloth_objects)
+        current_set = set(current_part_paths)
+        if mode == "remove":
+            source_node_path = self.node_manager.get_part_display_node_path(active_part)
+            return current_part_paths, "current part", source_node_path
+        if mode == "add":
+            candidates = [
+                path for path in cloth_paths
+                if path not in current_set
+            ]
+            source_node_path = self._viewport_pick_isolate_source(
+                candidates,
+                "add_{}".format(active_part)
+            )
+            return candidates, "Cloth outside current part", source_node_path
+        return cloth_paths, "all Cloth", None
+
+    def _viewport_pick_isolate_source(self, candidates, label):
+        if not candidates:
+            return None
+        source_path = self.node_manager.get_abc_group_node_path("cloth")
+        if not source_path:
+            source_path = self.node_manager.get_full_abc_node_path()
+        preview_path = self.node_manager.display_isolate_preview(
+            source_path,
+            candidates,
+            "viewport_pick_{}".format(label)
+        )
+        return preview_path or source_path
+
+    def _viewport_pick_candidates(self, abc_group, candidates, prompt, source_node_path=None):
+        node_path = source_node_path or self.node_manager.get_abc_group_node_path(abc_group)
         if not node_path:
             node_path = self.node_manager.get_full_abc_node_path()
         picked = self.node_manager.pick_geometry_paths(node_path, prompt)
@@ -4083,7 +4830,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             self._log("Load an ABC file before refreshing groups.")
             return
         values = self.node_manager.read_classification_nodes(self.data.all_objects)
-        self._apply_houdini_groups(values)
+        self._apply_houdini_groups(values, allow_new_parts=False)
         self._last_houdini_groups = values
         self._log("Refreshed Collision, Output, and Cloth Part groups from Houdini nodes.")
 
@@ -4119,7 +4866,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         if vellum_path:
             self._last_param_state = self.param_manager.get_state(vellum_path)
 
-    def _apply_houdini_groups(self, values):
+    def _apply_houdini_groups(self, values, allow_new_parts=False):
         if "collision" in values:
             self.data.collision_objects = self._normalized_object_paths(values["collision"])
         if "cloth" in values:
@@ -4128,6 +4875,8 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             self.data.output_objects = self._normalized_object_paths(values["output"])
         part_values = values.get("parts", {})
         for part_name, object_paths in part_values.items():
+            if not allow_new_parts and part_name not in self.data.cloth_parts:
+                continue
             self.data.cloth_parts.setdefault(part_name, [])
             self.data.cloth_parts[part_name] = self._normalized_object_paths(object_paths)
         if "cloth" not in values and part_values:
@@ -4202,8 +4951,27 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             self._log("Select a cloth part before generating versions.")
             return
         if not self.wedge_enabled_chk.isChecked():
-            self._log("Parameter versions are disabled.")
+            self.version_data = []
+            self.version_signature = ""
+            self.version_multipliers = {}
+            self.btn_cook_versions.setEnabled(False)
+            top_result = self._sync_part_cache_top_nodes_from_ui(log=False)
+            if top_result:
+                self._log(
+                    "Parameter versions are disabled; synced {} part File Cache TOP fetch node(s), enabled: {}.".format(
+                        len(top_result.get("part_cache_fetches", {})),
+                        ", ".join(top_result.get("enabled_parts", [])) or "none"
+                    )
+                )
+            else:
+                self._log(
+                    "Parameter versions are disabled; no part File Cache TOP fetch nodes were synced."
+                )
             return
+        self._sync_scene_role_name_from_edit(
+            sync_role_info=True,
+            save_scene_state=True
+        )
         base_params = self._current_ui_params()
         multipliers = self._current_multiplier_values()
         if not multipliers:
@@ -4268,18 +5036,38 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             )
         else:
             self._log("JPG preview rendering is disabled; only bgeo caches will cook.")
-        self._log(
-            "TOP nodes ready: {wedge} -> {fetch} -> {preview_fetch}; "
-            "File Cache: {file_cache}; output ROP: {render_rop}; "
-            "preview ROP: {preview_rop}".format(
-                **top_nodes
+        if top_nodes.get("part_cache_fetches"):
+            part_fetch_count = len(top_nodes.get("part_cache_fetches", {}))
+            top_log_data = dict(top_nodes)
+            top_log_data["part_fetch_count"] = part_fetch_count
+            top_log_data["enabled_parts_label"] = (
+                ", ".join(top_nodes.get("enabled_parts", [])) or "none"
             )
-        )
+            self._log(
+                "TOP nodes ready: {wedge} -> {part_fetch_count} part File Cache fetch node(s) -> {fetch} -> {preview_fetch}; "
+                "enabled parts: {enabled_parts_label}; "
+                "File Cache: {file_cache}; output ROP: {render_rop}; "
+                "preview ROP: {preview_rop}".format(
+                    **top_log_data
+                )
+            )
+        else:
+            self._log(
+                "TOP nodes ready: {wedge} -> {fetch} -> {preview_fetch}; "
+                "File Cache: {file_cache}; output ROP: {render_rop}; "
+                "preview ROP: {preview_rop}".format(
+                    **top_nodes
+                )
+            )
 
     def _on_cook_versions(self):
         if not self.version_data:
             self._log("Generate versions before cooking.")
             return
+        self._sync_scene_role_name_from_edit(
+            sync_role_info=True,
+            save_scene_state=True
+        )
         cook_versions, reused_records = self._split_versions_for_cook()
         self.reused_version_records = reused_records
         if reused_records:
@@ -4304,9 +5092,6 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             except Exception as error:
                 self._log("Unable to configure uncooked version subset: {}".format(error))
                 return
-            self._log("Cooking {} uncached versions; reused versions are skipped.".format(
-                len(cook_versions)
-            ))
         self._write_preview_manifest("cooking")
         try:
             cache_path = self.node_manager.cook_version_top_nodes()
@@ -4317,7 +5102,6 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.current_cook_poll_count = 0
         self.cook_monitor_timer.start()
         self.node_manager.jump_to_node(cache_path)
-        self._log("TOP version cook started: {}".format(cache_path))
 
     def _on_open_solver(self):
         solver_path = self.node_config.get("solver_node", "")
@@ -4373,10 +5157,9 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.cook_monitor_timer.stop()
         generated_part = (self.version_base_state or {}).get("part")
         if self.node_manager.set_version_cache_load_from_disk(True, generated_part):
-            self._log("Version File Cache switched back to Load From Disk.")
+            pass
         self._write_preview_manifest("complete")
         self._refresh_selected_preview_frames(log_missing=False)
-        self._log("TOP version cook appears complete: {}".format(self.current_cook_node_path))
         self.current_cook_node_path = ""
 
     def _split_versions_for_cook(self):
@@ -5210,6 +5993,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
 
     def _set_cloth_list_items(self, list_widget, names):
         assigned_map = self._cloth_assignment_map()
+        names = self._visible_cloth_list_names(names, assigned_map)
         list_widget.clear()
         for name in names:
             assigned_parts = assigned_map.get(name, [])
@@ -5232,6 +6016,43 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
                     "{}\nNot assigned to any cloth part.".format(name)
                 )
         self._refresh_status_item_selection(list_widget)
+        self._refresh_unassigned_cloth_filter_button(assigned_map)
+
+    def _visible_cloth_list_names(self, names, assigned_map=None):
+        if not (
+                hasattr(self, "btn_show_unassigned_cloth")
+                and self.btn_show_unassigned_cloth.isChecked()):
+            return list(names or [])
+        assigned_map = assigned_map or self._cloth_assignment_map()
+        return [
+            name for name in (names or [])
+            if not assigned_map.get(name)
+        ]
+
+    def _refresh_unassigned_cloth_filter_button(self, assigned_map=None):
+        if not hasattr(self, "btn_show_unassigned_cloth"):
+            return
+        assigned_map = assigned_map or self._cloth_assignment_map()
+        unassigned_count = sum(
+            1 for name in self.data.cloth_objects
+            if not assigned_map.get(name)
+        )
+        visible_count = len(self._visible_cloth_list_names(
+            self.data.cloth_objects,
+            assigned_map
+        ))
+        if self.btn_show_unassigned_cloth.isChecked():
+            text = "Unassigned Only ({})".format(unassigned_count)
+        else:
+            text = "Show Unassigned ({})".format(unassigned_count)
+        self.btn_show_unassigned_cloth.setText(text)
+        self.btn_show_unassigned_cloth.setToolTip(
+            "Showing {} of {} Cloth item(s). {} item(s) are not assigned to any cloth part.".format(
+                visible_count,
+                len(self.data.cloth_objects),
+                unassigned_count
+            )
+        )
 
     def _set_output_list_items(self, list_widget, names):
         matched = set()

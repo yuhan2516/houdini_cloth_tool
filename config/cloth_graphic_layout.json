@@ -4,127 +4,31 @@
     {
       "auto_generated": true,
       "color": "#4a6073",
-      "id": "auto_belts",
-      "image_aspect_ratio": 1.240981240981241,
-      "image_path": "assets/cloth_graphics/part_belts_1784100660678.png",
-      "label": "belts",
-      "part": "belts",
+      "id": "auto_chenyi",
+      "image_aspect_ratio": 1.285496183206107,
+      "image_path": "assets/cloth_graphics/part_chenyi_1784447811213.png",
+      "label": "chenyi",
+      "part": "chenyi",
       "rect": [
         0.06070000000000001,
-        0.14734507751937986,
+        0.14997644497228824,
         0.1886,
-        0.15197651162790696
+        0.14671377672209024
       ],
       "shape": "image"
     },
     {
       "auto_generated": true,
       "color": "#4a6073",
-      "id": "auto_coat",
-      "image_aspect_ratio": 1.0872313527180784,
-      "image_path": "assets/cloth_graphics/part_coat_1784100662304.png",
-      "label": "coat",
-      "part": "coat",
+      "id": "auto_kuzi",
+      "image_aspect_ratio": 0.5822916666666667,
+      "image_path": "assets/cloth_graphics/part_kuzi_1784447815894.png",
+      "label": "kuzi",
+      "part": "kuzi",
       "rect": [
-        0.2907,
-        0.13659926356589147,
-        0.1886,
-        0.17346813953488371
-      ],
-      "shape": "image"
-    },
-    {
-      "auto_generated": true,
-      "color": "#4a6073",
-      "id": "auto_huyao",
-      "image_aspect_ratio": 0.819047619047619,
-      "image_path": "assets/cloth_graphics/part_huyao_1784100663981.png",
-      "label": "huyao",
-      "part": "huyao",
-      "rect": [
-        0.5207,
-        0.10819961240310079,
-        0.1886,
-        0.2302674418604651
-      ],
-      "shape": "image"
-    },
-    {
-      "auto_generated": true,
-      "color": "#4a6073",
-      "id": "auto_pants",
-      "image_aspect_ratio": 0.819047619047619,
-      "image_path": "assets/cloth_graphics/part_pants_1784100665704.png",
-      "label": "pants",
-      "part": "pants",
-      "rect": [
-        0.7507000000000001,
-        0.10819961240310079,
-        0.1886,
-        0.2302674418604651
-      ],
-      "shape": "image"
-    },
-    {
-      "auto_generated": true,
-      "color": "#4a6073",
-      "id": "auto_pifeng",
-      "image_aspect_ratio": 1.1732605729877217,
-      "image_path": "assets/cloth_graphics/part_pifeng_1784100667416.png",
-      "label": "pifeng",
-      "part": "pifeng",
-      "rect": [
-        0.06070000000000001,
-        0.42962569767441866,
-        0.1886,
-        0.16074860465116278
-      ],
-      "shape": "image"
-    },
-    {
-      "auto_generated": true,
-      "color": "#4a6073",
-      "id": "auto_qunzi",
-      "image_aspect_ratio": 1.1451398135818909,
-      "image_path": "assets/cloth_graphics/part_qunzi_1784100669212.png",
-      "label": "qunzi",
-      "part": "qunzi",
-      "rect": [
-        0.2907,
-        0.4276519767441861,
-        0.1886,
-        0.1646960465116279
-      ],
-      "shape": "image"
-    },
-    {
-      "auto_generated": true,
-      "color": "#4a6073",
-      "id": "auto_scarf",
-      "image_aspect_ratio": 0.91005291005291,
-      "image_path": "assets/cloth_graphics/part_scarf_1784100670891.png",
-      "label": "scarf",
-      "part": "scarf",
-      "rect": [
-        0.5207,
-        0.40637965116279073,
-        0.1886,
-        0.2072406976744186
-      ],
-      "shape": "image"
-    },
-    {
-      "auto_generated": true,
-      "color": "#4a6073",
-      "id": "auto_shirt",
-      "image_aspect_ratio": 0.7333333333333333,
-      "image_path": "assets/cloth_graphics/part_shirt_1784100672590.png",
-      "label": "shirt",
-      "part": "shirt",
-      "rect": [
-        0.758808888888889,
-        0.3924666666666667,
-        0.17238222222222221,
+        0.31656131944444443,
+        0.1058,
+        0.13687736111111112,
         0.23506666666666667
       ],
       "shape": "image"
@@ -132,32 +36,128 @@
     {
       "auto_generated": true,
       "color": "#4a6073",
-      "id": "auto_skirt",
-      "image_aspect_ratio": 1.0872313527180784,
-      "image_path": "assets/cloth_graphics/part_skirt_1784100674210.png",
-      "label": "skirt",
-      "part": "skirt",
+      "id": "auto_peishi",
+      "image_aspect_ratio": 0.32916666666666666,
+      "image_path": "assets/cloth_graphics/part_peishi_1784447819913.png",
+      "label": "peishi",
+      "part": "peishi",
       "rect": [
-        0.06070000000000001,
-        0.7099325968992248,
-        0.1886,
-        0.17346813953488371
+        0.5763119444444444,
+        0.1058,
+        0.07737611111111112,
+        0.23506666666666667
       ],
       "shape": "image"
     },
     {
       "auto_generated": true,
       "color": "#4a6073",
-      "id": "auto_sleeve",
-      "image_aspect_ratio": 1.0872313527180784,
-      "image_path": "assets/cloth_graphics/part_sleeve_1784100675874.png",
-      "label": "sleeve",
-      "part": "sleeve",
+      "id": "auto_piaodai",
+      "image_aspect_ratio": 1.5964214711729623,
+      "image_path": "assets/cloth_graphics/part_piaodai_1784447824104.png",
+      "label": "piaodai",
+      "part": "piaodai",
+      "rect": [
+        0.7507000000000001,
+        0.16426371938563722,
+        0.1886,
+        0.11813922789539227
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_pijian",
+      "image_aspect_ratio": 1.8982300884955752,
+      "image_path": "assets/cloth_graphics/part_pijian_1784447827909.png",
+      "label": "pijian",
+      "part": "pijian",
+      "rect": [
+        0.06070000000000001,
+        0.4603221445221446,
+        0.1886,
+        0.09935571095571095
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_qunzi",
+      "image_aspect_ratio": 1.1041131105398458,
+      "image_path": "assets/cloth_graphics/part_qunzi_1784447832276.png",
+      "label": "qunzi",
+      "part": "qunzi",
       "rect": [
         0.2907,
-        0.7099325968992248,
+        0.42459208381839353,
         0.1886,
-        0.17346813953488371
+        0.17081583236321302
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_waichenyi",
+      "image_aspect_ratio": 1.1175616835994195,
+      "image_path": "assets/cloth_graphics/part_waichenyi_1784447836847.png",
+      "label": "waichenyi",
+      "part": "waichenyi",
+      "rect": [
+        0.5207,
+        0.4256198701298702,
+        0.1886,
+        0.1687602597402597
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_waiqunzi",
+      "image_aspect_ratio": 0.6395833333333333,
+      "image_path": "assets/cloth_graphics/part_waiqunzi_1784447841396.png",
+      "label": "waiqunzi",
+      "part": "waiqunzi",
+      "rect": [
+        0.7698276388888889,
+        0.3924666666666667,
+        0.15034472222222223,
+        0.23506666666666667
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_xiuzi",
+      "image_aspect_ratio": 0.898360655737705,
+      "image_path": "assets/cloth_graphics/part_xiuzi_1784447845836.png",
+      "label": "xiuzi",
+      "part": "xiuzi",
+      "rect": [
+        0.06070000000000001,
+        0.6916976885644769,
+        0.1886,
+        0.20993795620437955
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_yaodai",
+      "image_aspect_ratio": 1.0245775729646698,
+      "image_path": "assets/cloth_graphics/part_yaodai_1784447850349.png",
+      "label": "yaodai",
+      "part": "yaodai",
+      "rect": [
+        0.2907,
+        0.7046287356321839,
+        0.1886,
+        0.1840758620689655
       ],
       "shape": "image"
     }

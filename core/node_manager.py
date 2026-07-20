@@ -19,16 +19,73 @@ except Exception:
 from . import abc_parser
 from .output_matcher import OutputMatcher
 
+try:
+    string_types = (basestring,)
+except NameError:
+    string_types = (str,)
+
 
 class NodeManager(object):
     STATE_USER_DATA_KEY = "houdini_cloth_tool_state"
     ROLE_USER_DATA_KEY = "houdini_cloth_tool_roles"
+    DEFAULT_SCENE_ROLE_NAME = "xuezu"
+    ROLE_OBJECT_SUFFIXES = ("", "_cloth", "_hair")
+    ROLE_TEMPLATE_PATHS = (
+        (("alembic_node",), "/obj/{role}/full_abc"),
+        (("alembic_display",), "/obj/{role}/full_abc"),
+        (("role_info_node",), "/obj/null1"),
+        (("abc_groups", "collision", "alembic"), "/obj/{role}/alembic40"),
+        (("abc_groups", "collision", "display"), "/obj/{role}/col"),
+        (("abc_groups", "cloth", "alembic"), "/obj/{role}/alembic42"),
+        (("abc_groups", "cloth", "display"), "/obj/{role}/yifu"),
+        (("abc_groups", "output", "alembic"), "/obj/{role}/alembic41"),
+        (("abc_groups", "output", "display"), "/obj/{role}/warp"),
+        (("cloth_parts_root",), "/obj/{role}_cloth/cloth_out"),
+        (("centriod_out",), "/obj/{role}_cloth/centriod_out"),
+        (("collision_vlp_trans",), "/obj/{role}_cloth/vlp_trans4"),
+        (("collision_filecache",), "/obj/{role}_cloth/filecache_outcol"),
+        (("collision_out",), "/obj/{role}_cloth/col_out"),
+        (("solver_node",), "/obj/{role}_cloth/vellumsolver_sim"),
+        (("top_network",), "/obj/{role}_cloth/topnet1"),
+        (("warp_dynamic_source",), "/obj/{role}_cloth/vellum_out"),
+        (("warp_output_source",), "/obj/{role}_cloth/warp_out"),
+        (("hair_abc_node",), "/obj/{role}/alembic27"),
+        (("hair_display_node",), "/obj/{role}/hair"),
+        (("hair_root",), "/obj/{role}_hair/hair_out"),
+        (("hair", "abc_node"), "/obj/{role}/alembic27"),
+        (("hair", "display_node"), "/obj/{role}/hair"),
+        (("hair", "root"), "/obj/{role}_hair/hair_out"),
+    )
+    ROLE_TEMPLATE_NODE_TYPES = {
+        "full_abc": ("alembic", "null"),
+        "full_abc_display": ("alembic", "null"),
+        "role_info": ("null",),
+        "collision_abc": ("alembic", "null"),
+        "collision_display": ("null",),
+        "cloth_abc": ("alembic", "null"),
+        "cloth_display": ("null",),
+        "output_abc": ("alembic", "null"),
+        "output_display": ("null",),
+        "cloth_parts_root": ("null",),
+        "centriod_out": ("null",),
+        "collision_vlp_trans": ("vlp_trans", "xform", "null"),
+        "collision_filecache": ("filecache",),
+        "collision_out": ("null",),
+        "solver": ("vellumsolver", "null"),
+        "top_network": ("topnet", "null"),
+        "warp_dynamic_source": ("null",),
+        "warp_output_source": ("null",),
+        "hair_abc": ("alembic", "null"),
+        "hair_display": ("null",),
+        "hair_root": ("null",),
+    }
     # These are the only externally authored entry nodes that need a stable
     # identity across a HIP rename or network move.  Generated part nodes are
     # recovered from cloth_parts_root by their managed naming convention.
     SCENE_ROLE_BINDINGS = (
         ("full_abc", ("alembic_node",)),
         ("full_abc_display", ("alembic_display",)),
+        ("role_info", ("role_info_node",)),
         ("collision_abc", ("abc_groups", "collision", "alembic")),
         ("collision_display", ("abc_groups", "collision", "display")),
         ("cloth_abc", ("abc_groups", "cloth", "alembic")),
@@ -36,6 +93,10 @@ class NodeManager(object):
         ("output_abc", ("abc_groups", "output", "alembic")),
         ("output_display", ("abc_groups", "output", "display")),
         ("cloth_parts_root", ("cloth_parts_root",)),
+        ("centriod_out", ("centriod_out",)),
+        ("collision_vlp_trans", ("collision_vlp_trans",)),
+        ("collision_filecache", ("collision_filecache",)),
+        ("collision_out", ("collision_out",)),
         ("solver", ("solver_node",)),
         ("top_network", ("top_network",)),
         ("warp_dynamic_source", ("warp_dynamic_source",)),
@@ -53,6 +114,343 @@ class NodeManager(object):
         self.output_match_exclusions = []
         self.output_match_auto_disabled_parts = []
         self.output_match_cardinality = "one_to_one"
+
+    def infer_scene_role_name(self, default=None):
+        """Infer the role root name used by fixed /obj/<role> tool paths."""
+        configured = self._safe_optional_name(
+            self.node_config.get("scene_role_name", "")
+        )
+        default = default or self.DEFAULT_SCENE_ROLE_NAME
+        counts = {}
+
+        def visit(value):
+            if isinstance(value, dict):
+                for child in value.values():
+                    visit(child)
+                return
+            if isinstance(value, (list, tuple)):
+                for child in value:
+                    visit(child)
+                return
+            if isinstance(value, str):
+                role_name = self._role_name_from_obj_path(value)
+                if role_name:
+                    counts[role_name] = counts.get(role_name, 0) + 1
+
+        visit(self.node_config)
+        if not counts:
+            return configured or self._safe_node_name(default)
+        if configured and configured in counts:
+            return configured
+        return sorted(counts.items(), key=lambda item: (-item[1], item[0]))[0][0]
+
+    def current_scene_role_name(self, default=None):
+        """Return the explicit scene role, preferring the HIP role_info parm."""
+        info_role_name = self._role_info_scene_role_name()
+        if info_role_name:
+            return info_role_name
+        configured = self._safe_optional_name(
+            self.node_config.get("scene_role_name", "")
+        )
+        if configured:
+            return configured
+        return self.infer_scene_role_name(default=default)
+
+    def _role_info_scene_role_name(self):
+        info_path = self.node_config.get("role_info_node", "")
+        node = self.get_node(info_path)
+        parm = node.parm("role_name") if node is not None else None
+        if parm is None:
+            return ""
+        try:
+            return self._safe_optional_name(parm.evalAsString())
+        except Exception:
+            return ""
+
+    def apply_scene_role_template(
+            self,
+            role_name,
+            rename_scene_nodes=True,
+            create_missing=True,
+            bind_roles=True):
+        """Apply the standard role-root layout to fixed scene entry nodes.
+
+        The template intentionally touches only stable entry paths and role
+        roots.  Part nodes keep their managed names; their stored paths are
+        rewritten when they live under the old role root.
+        """
+        role_name = self._safe_node_name(role_name or self.DEFAULT_SCENE_ROLE_NAME)
+        old_role_name = self.infer_scene_role_name(default=role_name)
+        result = {
+            "role_name": role_name,
+            "old_role_name": old_role_name,
+            "renamed": {},
+            "rename_skipped": {},
+            "updated_paths": 0,
+            "created": {},
+            "existing": {},
+            "missing": [],
+            "bound": {},
+            "bind_missing": [],
+        }
+        if rename_scene_nodes and old_role_name and old_role_name != role_name:
+            rename_result = self.rename_scene_role_roots(old_role_name, role_name)
+            result["renamed"] = rename_result.get("renamed", {})
+            result["rename_skipped"] = rename_result.get("skipped", {})
+        self.node_config, updated = self._replace_role_paths_in_value(
+            self.node_config,
+            old_role_name,
+            role_name
+        )
+        result["updated_paths"] = updated
+        self.node_config["scene_role_name"] = role_name
+        self._apply_role_template_paths(role_name)
+        if create_missing:
+            ensure_result = self.ensure_scene_role_template_nodes(role_name)
+            result["created"] = ensure_result.get("created", {})
+            result["existing"] = ensure_result.get("existing", {})
+            result["missing"] = ensure_result.get("missing", [])
+        result["role_info_node"] = self.sync_scene_role_info_node(role_name)
+        if bind_roles:
+            bind_result = self.bind_scene_node_roles()
+            result["bound"] = bind_result.get("bound", {})
+            result["bind_missing"] = bind_result.get("missing", [])
+            result["cleared"] = bind_result.get("cleared", [])
+        return result
+
+    def rename_scene_role_roots(self, old_role_name, new_role_name):
+        result = {"renamed": {}, "skipped": {}}
+        if hou is None:
+            return result
+        old_role_name = self._safe_node_name(old_role_name)
+        new_role_name = self._safe_node_name(new_role_name)
+        if not old_role_name or not new_role_name or old_role_name == new_role_name:
+            return result
+        obj = self.get_node("/obj")
+        if obj is None:
+            return result
+        for suffix in self.ROLE_OBJECT_SUFFIXES:
+            old_root = old_role_name + suffix
+            new_root = new_role_name + suffix
+            node = self.get_node("/obj/{}".format(old_root))
+            if node is None:
+                result["skipped"][old_root] = "missing"
+                continue
+            existing = obj.node(new_root)
+            if existing is not None and existing.path() != node.path():
+                result["skipped"][old_root] = "target exists: {}".format(existing.path())
+                continue
+            try:
+                node.setName(new_root, unique_name=False)
+                result["renamed"][old_root] = node.path()
+            except Exception as error:
+                result["skipped"][old_root] = str(error)
+        return result
+
+    def ensure_scene_role_template_nodes(self, role_name=None):
+        result = {"created": {}, "existing": {}, "missing": []}
+        if hou is None:
+            return result
+        role_name = self._safe_node_name(
+            role_name
+            or self.node_config.get("scene_role_name", "")
+            or self.infer_scene_role_name()
+        )
+        self._ensure_role_object_roots(role_name, result)
+        for role, key_path in self.SCENE_ROLE_BINDINGS:
+            node_path = self._get_config_path(key_path)
+            if not node_path:
+                result["missing"].append(role)
+                continue
+            node = self.get_node(node_path)
+            if node is not None:
+                result["existing"][role] = node.path()
+                continue
+            node = self._ensure_node_at_path(
+                node_path,
+                self.ROLE_TEMPLATE_NODE_TYPES.get(role, ("null",))
+            )
+            if node is None:
+                result["missing"].append(role)
+            else:
+                result["created"][role] = node.path()
+        self.ensure_collision_flow_nodes(create_missing=False)
+        return result
+
+    def sync_scene_role_info_node(self, role_name=None):
+        """Store the role name on /obj/null1 for scene expressions."""
+        if hou is None:
+            return ""
+        role_name = self._safe_node_name(
+            role_name
+            or self.node_config.get("scene_role_name", "")
+            or self.infer_scene_role_name()
+        )
+        if not role_name:
+            return ""
+        info_path = self.node_config.get("role_info_node", "")
+        if not info_path:
+            info_path = "/obj/null1"
+            self.node_config["role_info_node"] = info_path
+        node = self._ensure_node_at_path(info_path, ("null",))
+        if node is None:
+            return ""
+        parm = self._ensure_string_parm(node, "role_name", "Role Name")
+        if parm is None:
+            return ""
+        try:
+            parm.set(role_name)
+        except Exception:
+            return ""
+        self.node_config["scene_role_name"] = role_name
+        self.node_config["role_info_node"] = node.path()
+        return node.path()
+
+    def _apply_role_template_paths(self, role_name):
+        for key_path, template in self.ROLE_TEMPLATE_PATHS:
+            self._set_config_path(key_path, template.format(role=role_name))
+
+    def _role_name_from_obj_path(self, node_path):
+        if not isinstance(node_path, str) or not node_path.startswith("/obj/"):
+            return ""
+        parts = node_path.split("/")
+        if len(parts) < 3:
+            return ""
+        root_name = parts[2]
+        if root_name == "null1":
+            return ""
+        for suffix in sorted(self.ROLE_OBJECT_SUFFIXES, key=len, reverse=True):
+            if suffix and root_name.endswith(suffix):
+                role_name = root_name[:-len(suffix)]
+                return self._safe_node_name(role_name) if role_name else ""
+        return self._safe_node_name(root_name)
+
+    def _replace_role_paths_in_value(self, value, old_role_name, new_role_name):
+        if not old_role_name or old_role_name == new_role_name:
+            return value, 0
+        if isinstance(value, dict):
+            result = {}
+            count = 0
+            for key, child in value.items():
+                result[key], child_count = self._replace_role_paths_in_value(
+                    child,
+                    old_role_name,
+                    new_role_name
+                )
+                count += child_count
+            return result, count
+        if isinstance(value, list):
+            result = []
+            count = 0
+            for child in value:
+                new_child, child_count = self._replace_role_paths_in_value(
+                    child,
+                    old_role_name,
+                    new_role_name
+                )
+                result.append(new_child)
+                count += child_count
+            return result, count
+        if isinstance(value, tuple):
+            result = []
+            count = 0
+            for child in value:
+                new_child, child_count = self._replace_role_paths_in_value(
+                    child,
+                    old_role_name,
+                    new_role_name
+                )
+                result.append(new_child)
+                count += child_count
+            return tuple(result), count
+        if isinstance(value, str):
+            replaced = self._replace_role_in_obj_path(
+                value,
+                old_role_name,
+                new_role_name
+            )
+            return replaced, 1 if replaced != value else 0
+        return value, 0
+
+    def _replace_role_in_obj_path(self, node_path, old_role_name, new_role_name):
+        if not isinstance(node_path, str) or not node_path.startswith("/obj/"):
+            return node_path
+        parts = node_path.split("/")
+        if len(parts) < 3:
+            return node_path
+        root_name = parts[2]
+        for suffix in sorted(self.ROLE_OBJECT_SUFFIXES, key=len, reverse=True):
+            if root_name == old_role_name + suffix:
+                parts[2] = new_role_name + suffix
+                return "/".join(parts)
+        return node_path
+
+    def _ensure_role_object_roots(self, role_name, result=None):
+        obj = self.get_node("/obj")
+        if obj is None:
+            return {}
+        roots = {}
+        for suffix in self.ROLE_OBJECT_SUFFIXES:
+            root_name = self._safe_node_name(role_name + suffix)
+            node = obj.node(root_name)
+            if node is None:
+                try:
+                    node = obj.createNode("geo", root_name, run_init_scripts=False)
+                except TypeError:
+                    try:
+                        node = obj.createNode("geo", root_name)
+                    except Exception:
+                        node = None
+                except Exception:
+                    node = None
+                if node is not None and result is not None:
+                    result.setdefault("created", {})["root{}".format(suffix or "_main")] = node.path()
+            elif result is not None:
+                result.setdefault("existing", {})["root{}".format(suffix or "_main")] = node.path()
+            if node is not None:
+                roots[suffix] = node
+        return roots
+
+    def _ensure_node_at_path(self, node_path, type_names):
+        node = self.get_node(node_path)
+        if node is not None:
+            return node
+        if hou is None or not node_path or "/" not in node_path:
+            return None
+        parent_path, node_name = node_path.rsplit("/", 1)
+        parent = self.get_node(parent_path)
+        if parent is None:
+            parent = self._ensure_parent_obj_container(parent_path)
+        if parent is None:
+            return None
+        return self._create_first_available(
+            parent,
+            type_names or ("null",),
+            self._safe_node_name(node_name)
+        )
+
+    def _ensure_parent_obj_container(self, parent_path):
+        if not parent_path or not parent_path.startswith("/obj/"):
+            return None
+        parts = parent_path.split("/")
+        if len(parts) != 3:
+            return None
+        obj = self.get_node("/obj")
+        if obj is None:
+            return None
+        node_name = self._safe_node_name(parts[2])
+        node = obj.node(node_name)
+        if node is not None:
+            return node
+        try:
+            return obj.createNode("geo", node_name, run_init_scripts=False)
+        except TypeError:
+            try:
+                return obj.createNode("geo", node_name)
+            except Exception:
+                return None
+        except Exception:
+            return None
 
     def set_output_match_rules(self, rules):
         self.output_matcher.set_rules(rules or {})
@@ -226,7 +624,13 @@ class NodeManager(object):
             if path and self.get_node(path) is None:
                 missing.append(("abc_groups.{}.alembic".format(group_name), path))
 
-        for key in ("alembic_node", "solver_node", "top_network"):
+        for key in (
+                "alembic_node",
+                "solver_node",
+                "top_network",
+                "collision_vlp_trans",
+                "collision_filecache",
+                "collision_out"):
             path = self.node_config.get(key, "")
             if path and self.get_node(path) is None:
                 missing.append((key, path))
@@ -238,6 +642,7 @@ class NodeManager(object):
                 "attribute_wrangle",
                 "attribute_paint",
                 "vlp_trans",
+                "cloth_cache",
                 "time_blend",
                 "point_velocity",
                 "primitive_group",
@@ -586,6 +991,14 @@ class NodeManager(object):
                 "ui_visible": True,
             },
             {
+                "key": "cloth_cache",
+                "label": "Cloth Out File Cache",
+                "type": "filecache",
+                "node_name_type": "clothout",
+                "configurable": True,
+                "ui_visible": False,
+            },
+            {
                 "key": "time_blend",
                 "label": "Retime",
                 "type": "retime",
@@ -677,6 +1090,334 @@ class NodeManager(object):
         self._configure_part_flow_parameters(part_name)
         self._connect_part_vellum_second_inputs(part_name)
         self.ensure_part_network_box(part_name)
+        return result
+
+    def get_solver_input_mode(self):
+        data = self.node_config.get("solver_input", {})
+        return self._normalized_solver_input_mode(data.get("mode", "active_part"))
+
+    def set_solver_input_mode(self, mode):
+        mode = self._normalized_solver_input_mode(mode)
+        self.node_config.setdefault("solver_input", {})["mode"] = mode
+        return mode
+
+    def get_solver_input_selected_parts(self):
+        data = self.node_config.get("solver_input", {}) or {}
+        return self._normalized_solver_input_part_names(
+            data.get("selected_parts", [])
+        )
+
+    def set_solver_input_selected_parts(self, part_names):
+        parts = self._normalized_solver_input_part_names(part_names)
+        self.node_config.setdefault("solver_input", {})["selected_parts"] = parts
+        return parts
+
+    def rename_solver_input_part(self, old_part_name, new_part_name):
+        if not old_part_name or not new_part_name:
+            return
+        data = self.node_config.setdefault("solver_input", {})
+        for key in ("selected_parts", "parts"):
+            values = []
+            for part_name in data.get(key, []) or []:
+                values.append(new_part_name if part_name == old_part_name else part_name)
+            data[key] = self._normalized_solver_input_part_names(values)
+
+    def remove_solver_input_part(self, part_name):
+        if not part_name:
+            return
+        data = self.node_config.setdefault("solver_input", {})
+        for key in ("selected_parts", "parts"):
+            data[key] = [
+                name for name in self._normalized_solver_input_part_names(
+                    data.get(key, []) or []
+                )
+                if name != part_name
+            ]
+
+    def ensure_solver_input_nodes(self, active_part=None, mode=None, selected_parts=None):
+        """Merge selected part pack streams into a fixed null feeding the solver."""
+        mode = self._normalized_solver_input_mode(mode or self.get_solver_input_mode())
+        solver_input_data = self.node_config.setdefault("solver_input", {})
+        if selected_parts is not None:
+            solver_input_data["selected_parts"] = self._normalized_solver_input_part_names(
+                selected_parts
+            )
+        result = {
+            "created": False,
+            "mode": mode,
+            "parts": [],
+            "selected_parts": self._normalized_solver_input_part_names(
+                solver_input_data.get("selected_parts", [])
+            ),
+            "merge": "",
+            "null": "",
+            "input_cache": "",
+            "solver": self.node_config.get("solver_node", ""),
+        }
+        if hou is None:
+            return result
+        solver = self.get_node(self.node_config.get("solver_node", ""))
+        if solver is None:
+            return result
+        parent = solver.parent()
+        if parent is None:
+            return result
+
+        pack_nodes = self._solver_input_pack_nodes(active_part, result["mode"])
+        if not pack_nodes:
+            if result["mode"] == "selected_parts":
+                cleared = self._clear_existing_solver_input_nodes(parent)
+                if cleared.get("updated"):
+                    data = self.node_config.setdefault("solver_input", {})
+                    data["mode"] = result["mode"]
+                    data["merge"] = cleared.get("merge", "")
+                    data["null"] = cleared.get("null", "")
+                    data["parts"] = []
+                    input_cache = self.ensure_solver_input_cache_node(
+                        parent=parent,
+                        null_node=self.get_node(data["null"]),
+                        active_part=active_part
+                    )
+                    if input_cache is not None:
+                        data["input_cache"] = input_cache.path()
+                    result.update({
+                        "created": True,
+                        "parts": [],
+                        "merge": data["merge"],
+                        "null": data["null"],
+                        "input_cache": data.get("input_cache", ""),
+                        "solver": solver.path(),
+                    })
+            return result
+
+        merge = parent.node("merge_solver_input")
+        if merge is not None and not self._node_type_matches(merge, "merge"):
+            return result
+        merge_created = False
+        if merge is None:
+            try:
+                merge = parent.createNode("merge", "merge_solver_input")
+                merge_created = True
+            except Exception:
+                return result
+        null_node = parent.node("null_solver_input")
+        if null_node is not None and not self._node_type_matches(null_node, "null"):
+            return result
+        null_created = False
+        if null_node is None:
+            try:
+                null_node = parent.createNode("null", "null_solver_input")
+                null_created = True
+            except Exception:
+                return result
+
+        try:
+            for input_index in reversed(range(len(merge.inputs()))):
+                merge.setInput(input_index, None)
+        except Exception:
+            pass
+        for input_index, item in enumerate(pack_nodes):
+            try:
+                merge.setInput(input_index, item["node"])
+            except Exception:
+                pass
+        try:
+            null_node.setInput(0, merge)
+        except Exception:
+            pass
+        input_cache = self.ensure_solver_input_cache_node(
+            parent=parent,
+            null_node=null_node,
+            active_part=active_part
+        )
+        if merge_created:
+            try:
+                merge.setPosition(solver.position() + hou.Vector2(-1.5, 2.8))
+            except Exception:
+                pass
+        if null_created:
+            try:
+                null_node.setPosition(solver.position() + hou.Vector2(-1.5, 1.4))
+            except Exception:
+                pass
+
+        data = self.node_config.setdefault("solver_input", {})
+        data["mode"] = result["mode"]
+        data["merge"] = merge.path()
+        data["null"] = null_node.path()
+        data["input_cache"] = input_cache.path() if input_cache is not None else ""
+        data["parts"] = [item["part"] for item in pack_nodes]
+        result.update({
+            "created": True,
+            "parts": data["parts"],
+            "selected_parts": self._normalized_solver_input_part_names(
+                data.get("selected_parts", [])
+            ),
+            "merge": merge.path(),
+            "null": null_node.path(),
+            "input_cache": data["input_cache"],
+            "solver": solver.path(),
+        })
+        return result
+
+    def ensure_solver_input_cache_node(
+            self, parent=None, null_node=None, active_part=None):
+        """Create/configure the fixed cache directly after null_solver_input."""
+        if hou is None:
+            return None
+        if null_node is None:
+            data = self.node_config.get("solver_input", {}) or {}
+            null_node = self.get_node(data.get("null", ""))
+        if null_node is None and parent is not None:
+            null_node = parent.node("null_solver_input")
+        if null_node is None:
+            return None
+        parent = parent or null_node.parent()
+        if parent is None:
+            return None
+        node = parent.node("filecache_vellumin")
+        created = False
+        if node is not None and not self._node_type_matches(node, "filecache"):
+            return None
+        if node is None:
+            try:
+                node = parent.createNode("filecache", "filecache_vellumin")
+                created = True
+            except Exception:
+                return None
+        try:
+            node.setInput(0, null_node)
+        except Exception:
+            pass
+        if created:
+            try:
+                node.setPosition(null_node.position() + hou.Vector2(0, -1.4))
+            except Exception:
+                pass
+        self._configure_solver_input_filecache(node, active_part=active_part)
+        self.node_config.setdefault("solver_input", {})["input_cache"] = node.path()
+        return node
+
+    def _clear_existing_solver_input_nodes(self, parent):
+        result = {"updated": False, "merge": "", "null": ""}
+        if parent is None:
+            return result
+        merge = parent.node("merge_solver_input")
+        if merge is not None and not self._node_type_matches(merge, "merge"):
+            merge = None
+        null_node = parent.node("null_solver_input")
+        if null_node is not None and not self._node_type_matches(null_node, "null"):
+            null_node = None
+        if merge is None and null_node is None:
+            return result
+        if merge is not None:
+            result["merge"] = merge.path()
+            try:
+                for input_index in reversed(range(len(merge.inputs()))):
+                    merge.setInput(input_index, None)
+                result["updated"] = True
+            except Exception:
+                pass
+        if null_node is not None:
+            result["null"] = null_node.path()
+            try:
+                null_node.setInput(0, merge)
+                result["updated"] = True
+            except Exception:
+                pass
+        return result
+
+    def _solver_input_pack_nodes(self, active_part, mode):
+        part_names = []
+        if mode == "all_parts":
+            part_names = sorted(self.node_config.get("parts", {}))
+        elif mode == "selected_parts":
+            part_names = [
+                name for name in self.get_solver_input_selected_parts()
+                if name in self.node_config.get("parts", {})
+            ]
+        elif active_part:
+            part_names = [active_part]
+        result = []
+        for part_name in part_names:
+            self.ensure_part_flow_nodes(part_name)
+            part_data = self.node_config.get("parts", {}).get(part_name, {})
+            pack = self.get_node(part_data.get("vellumpack", ""))
+            if pack is not None:
+                result.append({"part": part_name, "node": pack})
+        return result
+
+    def solver_input_part_names(self, active_part=None, mode=None, selected_parts=None):
+        """Return the part names that should currently feed solver-side work.
+
+        This is the non-mutating companion to ``ensure_solver_input_nodes``.  It
+        is used by TOP sync so part cache ROP Fetch nodes can follow the same
+        enable order as ``merge_solver_input`` without forcing a SOP rebuild.
+        """
+        available = self.node_config.get("parts", {}) or {}
+        solver_input_data = self.node_config.get("solver_input", {}) or {}
+        actual_parts = self._normalized_solver_input_part_names(
+            solver_input_data.get("parts", [])
+        )
+        if actual_parts:
+            return [name for name in actual_parts if name in available]
+
+        mode = self._normalized_solver_input_mode(mode or self.get_solver_input_mode())
+        if selected_parts is not None:
+            part_names = self._normalized_solver_input_part_names(selected_parts)
+        elif mode == "all_parts":
+            part_names = sorted(available)
+        elif mode == "selected_parts":
+            part_names = self.get_solver_input_selected_parts()
+        elif active_part:
+            part_names = [active_part]
+        else:
+            part_names = []
+        return [
+            name for name in self._normalized_solver_input_part_names(part_names)
+            if name in available
+        ]
+
+    def solver_input_cache_key(self, active_part=None):
+        mode = self.get_solver_input_mode()
+        if mode == "all_parts":
+            return "solverinput_all"
+        if mode == "selected_parts":
+            return "solverinput_selected"
+        parts = self.solver_input_part_names(active_part, mode="active_part")
+        part_name = parts[0] if parts else active_part
+        return self._safe_pdg_attribute_name(part_name or "active")
+
+    def _normalized_solver_input_mode(self, mode):
+        mode = str(mode or "active_part").strip().lower()
+        aliases = {
+            "active": "active_part",
+            "single": "active_part",
+            "current": "active_part",
+            "all": "all_parts",
+            "merge_all": "all_parts",
+            "selected": "selected_parts",
+            "selection": "selected_parts",
+            "multi": "selected_parts",
+            "multiple": "selected_parts",
+            "manual": "selected_parts",
+        }
+        mode = aliases.get(mode, mode)
+        if mode not in ("active_part", "selected_parts", "all_parts"):
+            return "active_part"
+        return mode
+
+    def _normalized_solver_input_part_names(self, part_names):
+        if isinstance(part_names, string_types):
+            part_names = [part_names]
+        result = []
+        seen = set()
+        for part_name in part_names or []:
+            name = str(part_name or "").strip()
+            if not name or name in seen:
+                continue
+            seen.add(name)
+            result.append(name)
         return result
 
     def parse_hair_curve_groups(self, paths=None, group_level=None):
@@ -957,6 +1698,8 @@ class NodeManager(object):
         constraint_group = self.get_node(part_data.get("constraint_group", ""))
         wrangle = self.get_node(part_data.get("attribute_wrangle", ""))
         paint = self.get_node(part_data.get("attribute_paint", ""))
+        vlp_trans = self.get_node(part_data.get("vlp_trans", ""))
+        cloth_cache = self.get_node(part_data.get("cloth_cache", ""))
         time_blend = self.get_node(part_data.get("time_blend", ""))
         vellumcloth = self.get_node(part_data.get("vellumcloth", ""))
         attach = self.get_node(part_data.get("vellumconstraint_attach", ""))
@@ -969,6 +1712,14 @@ class NodeManager(object):
         self._set_menu_parm_if_valid(constraint_group, "grouptype", "point")
         self._set_node_parm_if_exists(wrangle, "group", constraint_group_name)
         self._set_node_parm_if_exists(paint, "attribname1", glue_attribute_name)
+
+        self._set_node_parm_if_exists(
+            vlp_trans,
+            "mult",
+            self.get_global_vlp_trans_mult()
+        )
+
+        self._configure_part_cloth_cache(part_name, cloth_cache)
 
         self._set_menu_parm_if_valid(time_blend, "evalmode", "shift")
         self._set_menu_parm_if_valid(time_blend, "mode", "shiftrange")
@@ -1000,13 +1751,236 @@ class NodeManager(object):
 
     def _connect_part_vellum_second_inputs(self, part_name):
         part_data = self.node_config.setdefault("parts", {}).setdefault(part_name, {})
+        vlp_trans = self.get_node(part_data.get("vlp_trans", ""))
         vellumcloth = self.get_node(part_data.get("vellumcloth", ""))
         attach = self.get_node(part_data.get("vellumconstraint_attach", ""))
         pin = self.get_node(part_data.get("vellumconstraint_pin", ""))
         vellumpack = self.get_node(part_data.get("vellumpack", ""))
+        centriod = self.get_vlp_centriod_out_node()
+        if vlp_trans is not None and centriod is not None:
+            try:
+                vlp_trans.setInput(1, centriod)
+            except Exception:
+                pass
         self._connect_second_input_from_output(attach, vellumcloth, 1)
         self._connect_second_input_from_output(pin, attach, 1)
         self._connect_second_input_from_output(vellumpack, pin, 1)
+
+    def get_vlp_centriod_out_path(self):
+        path = (
+            self.node_config.get("centriod_out", "")
+            or self.node_config.get("centroid_out", "")
+        )
+        if path:
+            return path
+        role_name = self.current_scene_role_name(default=self.DEFAULT_SCENE_ROLE_NAME)
+        return "/obj/{}_cloth/centriod_out".format(role_name)
+
+    def get_vlp_centriod_out_node(self):
+        return self.get_node(self.get_vlp_centriod_out_path())
+
+    def get_collision_vlp_trans_path(self):
+        path = self.node_config.get("collision_vlp_trans", "")
+        if path:
+            return path
+        role_name = self.current_scene_role_name(default=self.DEFAULT_SCENE_ROLE_NAME)
+        return "/obj/{}_cloth/vlp_trans4".format(role_name)
+
+    def get_collision_filecache_path(self):
+        path = self.node_config.get("collision_filecache", "")
+        if path:
+            return path
+        role_name = self.current_scene_role_name(default=self.DEFAULT_SCENE_ROLE_NAME)
+        return "/obj/{}_cloth/filecache_outcol".format(role_name)
+
+    def get_collision_out_path(self):
+        path = self.node_config.get("collision_out", "")
+        if path:
+            return path
+        role_name = self.current_scene_role_name(default=self.DEFAULT_SCENE_ROLE_NAME)
+        return "/obj/{}_cloth/col_out".format(role_name)
+
+    def get_collision_vlp_trans_node(self):
+        return self.get_node(self.get_collision_vlp_trans_path())
+
+    def get_collision_filecache_node(self):
+        node = self.get_node(self.get_collision_filecache_path())
+        if node is not None and self._node_type_matches(node, "filecache"):
+            return node
+        return None
+
+    def get_collision_out_node(self):
+        return self.get_node(self.get_collision_out_path())
+
+    def ensure_collision_flow_nodes(self, create_missing=True):
+        """Ensure fixed collision transform/cache/output nodes are configured."""
+        result = {
+            "created": False,
+            "vlp_trans": "",
+            "filecache": "",
+            "out": "",
+            "source": self.get_abc_group_display_node_path("collision"),
+        }
+        if hou is None:
+            return result
+        vlp_trans = self.get_collision_vlp_trans_node()
+        filecache = self.get_collision_filecache_node()
+        out_node = self.get_collision_out_node()
+        if create_missing:
+            if vlp_trans is None:
+                vlp_trans = self._ensure_node_at_path(
+                    self.get_collision_vlp_trans_path(),
+                    self.ROLE_TEMPLATE_NODE_TYPES.get(
+                        "collision_vlp_trans", ("vlp_trans",)
+                    )
+                )
+                result["created"] = result["created"] or vlp_trans is not None
+            if filecache is None:
+                filecache = self._ensure_node_at_path(
+                    self.get_collision_filecache_path(),
+                    self.ROLE_TEMPLATE_NODE_TYPES.get(
+                        "collision_filecache", ("filecache",)
+                    )
+                )
+                if filecache is not None and not self._node_type_matches(filecache, "filecache"):
+                    filecache = None
+                result["created"] = result["created"] or filecache is not None
+            if out_node is None:
+                out_node = self._ensure_node_at_path(
+                    self.get_collision_out_path(),
+                    self.ROLE_TEMPLATE_NODE_TYPES.get("collision_out", ("null",))
+                )
+                result["created"] = result["created"] or out_node is not None
+
+        self.node_config["collision_vlp_trans"] = (
+            vlp_trans.path() if vlp_trans is not None else self.get_collision_vlp_trans_path()
+        )
+        self.node_config["collision_filecache"] = (
+            filecache.path() if filecache is not None else self.get_collision_filecache_path()
+        )
+        self.node_config["collision_out"] = (
+            out_node.path() if out_node is not None else self.get_collision_out_path()
+        )
+
+        source = self.get_node(result["source"])
+        if vlp_trans is not None:
+            self._set_node_parm_if_exists(
+                vlp_trans,
+                "mult",
+                self.get_global_vlp_trans_mult()
+            )
+            centriod = self.get_vlp_centriod_out_node()
+            if centriod is not None and centriod.parent() == vlp_trans.parent():
+                try:
+                    vlp_trans.setInput(1, centriod)
+                except Exception:
+                    pass
+            if (
+                    source is not None
+                    and source.parent() == vlp_trans.parent()
+                    and (not vlp_trans.inputs() or vlp_trans.input(0) is None)):
+                try:
+                    vlp_trans.setInput(0, source)
+                except Exception:
+                    pass
+            result["vlp_trans"] = vlp_trans.path()
+        if filecache is not None:
+            if vlp_trans is not None and vlp_trans.parent() == filecache.parent():
+                try:
+                    filecache.setInput(0, vlp_trans)
+                except Exception:
+                    pass
+            self._configure_collision_filecache(filecache)
+            result["filecache"] = filecache.path()
+        if out_node is not None:
+            if filecache is not None and filecache.parent() == out_node.parent():
+                try:
+                    out_node.setInput(0, filecache)
+                except Exception:
+                    pass
+            result["out"] = out_node.path()
+        return result
+
+    def _configure_collision_filecache(self, node):
+        if node is None:
+            return False
+        self._ensure_role_info_for_file_paths()
+        self._set_menu_parm_if_valid(node, "filemethod", "explicit")
+        self._set_menu_parm_if_valid(node, "trange", "normal")
+        self._set_scene_frame_range(node, ("f1", "f2", "f3"))
+        self._set_node_parm_if_exists(node, "loadfromdisk", 1)
+        self._set_node_parm_if_exists(
+            node,
+            "file",
+            "$HIP/cloth_cache/{}outcol.$F4.bgeo.sc".format(
+                self._role_file_prefix_expression()
+            )
+        )
+        self._set_node_parm_if_exists(
+            node,
+            "basename",
+            "{}outcol.$F4".format(self._role_file_prefix_expression())
+        )
+        return True
+
+    def _configure_solver_input_filecache(self, node, active_part=None):
+        if node is None:
+            return False
+        self._ensure_role_info_for_file_paths()
+        self._set_menu_parm_if_valid(node, "filemethod", "explicit")
+        self._set_menu_parm_if_valid(node, "trange", "normal")
+        self._set_scene_frame_range(node, ("f1", "f2", "f3"))
+        self._set_node_parm_if_exists(node, "loadfromdisk", 1)
+        cache_key = self.solver_input_cache_key(active_part)
+        self._set_node_parm_if_exists(
+            node,
+            "file",
+            "$HIP/cloth_cache/{}vellumin_{}.$F4.bgeo.sc".format(
+                self._role_file_prefix_expression(),
+                cache_key
+            )
+        )
+        self._set_node_parm_if_exists(
+            node,
+            "basename",
+            "{}vellumin_{}.$F4".format(
+                self._role_file_prefix_expression(),
+                cache_key
+            )
+        )
+        return True
+
+    def _configure_part_cloth_cache(self, part_name, node):
+        if node is None:
+            return False
+        self._set_menu_parm_if_valid(node, "filemethod", "explicit")
+        self._set_menu_parm_if_valid(node, "trange", "normal")
+        self._set_scene_frame_range(node, ("f1", "f2", "f3"))
+        self._set_node_parm_if_exists(node, "loadfromdisk", 1)
+        safe_part = self._safe_node_name(part_name)
+        self._set_node_parm_if_exists(
+            node,
+            "file",
+            "$HIP/cloth_cache/{}_clothout.$F4.bgeo.sc".format(safe_part)
+        )
+        self._set_node_parm_if_exists(
+            node,
+            "basename",
+            "{}_clothout.$F4".format(safe_part)
+        )
+        return True
+
+    def get_part_cloth_cache_node(self, part_name):
+        node_path = (
+            self.node_config
+            .get("parts", {})
+            .get(part_name, {})
+            .get("cloth_cache", "")
+        )
+        node = self.get_node(node_path)
+        if node is not None and self._node_type_matches(node, "filecache"):
+            return node
+        return None
 
     def _connect_second_input_from_output(self, node, input_node, output_index=1):
         if node is None or input_node is None:
@@ -1030,6 +2004,23 @@ class NodeManager(object):
             return True
         except Exception:
             return False
+
+    def _ensure_string_parm(self, node, parm_name, label=None):
+        if node is None or hou is None:
+            return None
+        parm = node.parm(parm_name)
+        if parm is not None:
+            return parm
+        try:
+            template = hou.StringParmTemplate(
+                parm_name,
+                label or parm_name,
+                1
+            )
+            node.addSpareParmTuple(template)
+        except Exception:
+            return node.parm(parm_name)
+        return node.parm(parm_name)
 
     def _set_node_parm_expression_if_exists(self, node, parm_name, expression):
         parm = node.parm(parm_name) if node is not None else None
@@ -1092,6 +2083,37 @@ class NodeManager(object):
         return node is not None
 
     def get_part_flow_vlp_mult(self, part_name):
+        return self.get_global_vlp_trans_mult()
+
+    def get_global_vlp_trans_mult(self):
+        value = (
+            self.node_config
+            .setdefault("flow", {})
+            .setdefault("vlp_trans", {})
+            .get("mult", 1.0)
+        )
+        try:
+            return float(value)
+        except Exception:
+            return 1.0
+
+    def set_global_vlp_trans_mult(self, value):
+        try:
+            value = float(value)
+        except Exception:
+            value = 1.0
+        self.node_config.setdefault("flow", {}).setdefault("vlp_trans", {})["mult"] = value
+        for part_name, part_data in self.node_config.get("parts", {}).items():
+            part_data.setdefault("flow", {}).setdefault("vlp_trans", {})["mult"] = value
+            node = self.get_node(part_data.get("vlp_trans", ""))
+            if node is not None:
+                self._set_node_parm_if_exists(node, "mult", value)
+        collision_vlp = self.get_collision_vlp_trans_node()
+        if collision_vlp is not None:
+            self._set_node_parm_if_exists(collision_vlp, "mult", value)
+        return value
+
+    def _legacy_part_flow_vlp_mult(self, part_name):
         part_data = self.node_config.setdefault("parts", {}).setdefault(part_name, {})
         node = self.get_node(part_data.get("vlp_trans", ""))
         value = self.get_node_parm(node.path(), "mult", None) if node is not None else None
@@ -1103,12 +2125,8 @@ class NodeManager(object):
             return 1.0
 
     def set_part_flow_vlp_mult(self, part_name, value):
-        part_data = self.node_config.setdefault("parts", {}).setdefault(part_name, {})
-        part_data.setdefault("flow", {}).setdefault("vlp_trans", {})["mult"] = float(value)
-        node = self.get_node(part_data.get("vlp_trans", ""))
-        if node is not None:
-            return self._set_node_parm_if_exists(node, "mult", float(value))
-        return False
+        self.set_global_vlp_trans_mult(value)
+        return True
 
     def ensure_part_group_nodes(self, part_name):
         """Ensure primitive and point-constraint group nodes exist after the display Null."""
@@ -1325,6 +2343,7 @@ class NodeManager(object):
             ("attribute_wrangle", "attribwrangle"),
             ("attribute_paint", "attribpaint"),
             ("vlp_trans", "vlp_trans"),
+            ("cloth_cache", "clothout"),
             ("time_blend", "retime"),
             ("point_velocity", "pointvelocity"),
             ("vellumcloth", "vellumcloth"),
@@ -1392,7 +2411,15 @@ class NodeManager(object):
             safe = "_" + safe
         return safe
 
+    def _safe_optional_name(self, name):
+        text = str(name or "").strip()
+        if not text:
+            return ""
+        return self._safe_node_name(text)
+
     def _part_node_name(self, node_type, part_name):
+        if node_type == "clothout":
+            return "{}_clothout".format(self._safe_node_name(part_name))
         return "{}_{}".format(node_type, self._safe_node_name(part_name))
 
     def _part_group_name(self, prefix, part_name):
@@ -1485,6 +2512,7 @@ class NodeManager(object):
             "attribute_wrangle",
             "attribute_paint",
             "vlp_trans",
+            "cloth_cache",
             "time_blend",
             "point_velocity",
             "vellumcloth",
@@ -1601,24 +2629,49 @@ class NodeManager(object):
             )
         return result
 
-    def sync_existing_part_nodes_from_scene(self):
+    def sync_existing_part_nodes_from_scene(self, allowed_parts=None, import_unknown=True):
         """Populate node_config part paths from existing standard-named Houdini nodes."""
         if hou is None:
             return {}
         # Scene restore must never create a configured root just because a
         # template path does not exist in this HIP.  Creation remains owned by
         # explicit Build actions.
+        existing_parts = self.node_config.setdefault("parts", {})
+        allowed_set = None
+        if allowed_parts is not None:
+            allowed_set = set(
+                str(part_name)
+                for part_name in allowed_parts
+                if str(part_name).strip()
+            )
         root = self.get_node(self.get_cloth_parts_root_path())
         parent = root.parent() if root is not None else self._part_network_parent()
         if parent is None:
+            if allowed_set is not None and not import_unknown:
+                parts = {
+                    part_name: dict(existing_parts.get(part_name, {}))
+                    for part_name in sorted(allowed_set)
+                }
+                self.node_config["parts"] = parts
+                return parts
             return {}
-        parts = self.node_config.setdefault("parts", {})
-        discovered = set(parts.keys())
+        if allowed_set is not None and not import_unknown:
+            parts = {
+                part_name: dict(existing_parts.get(part_name, {}))
+                for part_name in sorted(allowed_set)
+            }
+            self.node_config["parts"] = parts
+            discovered = set(allowed_set)
+        else:
+            parts = existing_parts
+            discovered = set(parts.keys())
         try:
             for node in parent.children():
                 name = node.name()
                 if name.startswith("blast_") and len(name) > len("blast_"):
-                    discovered.add(name[len("blast_"):])
+                    part_name = name[len("blast_"):]
+                    if allowed_set is None or import_unknown or part_name in allowed_set:
+                        discovered.add(part_name)
         except Exception:
             pass
         for part_name in sorted(discovered):
@@ -2539,6 +3592,285 @@ class NodeManager(object):
         except Exception:
             return offset
 
+    def sync_part_cloth_cache_top_nodes(
+        self, active_part=None, top_network=None, wedge=None, downstream_fetch=None
+    ):
+        """Ensure pre-solver File Cache ROP Fetch TOPs and wire the main chain.
+
+        All configured part File Cache SOPs get a matching TOP ROP Fetch node.
+        Parts selected by ``merge_solver_input`` are enabled.  Other parts stay
+        connected to the main chain but are bypassed, so the TOP layout remains
+        complete without cooking unused part caches.
+        """
+        result = {
+            "top_network": "",
+            "collision_cache_fetch": "",
+            "collision_filecache": "",
+            "collision_filecache_rop": "",
+            "solver_input_cache_fetch": "",
+            "solver_input_filecache": "",
+            "solver_input_filecache_rop": "",
+            "part_cache_fetches": {},
+            "enabled_part_cache_fetches": [],
+            "disabled_part_cache_fetches": [],
+            "part_cloth_caches": {},
+            "part_cloth_cache_rops": {},
+            "enabled_parts": [],
+            "disabled_parts": [],
+            "active_fetch": "",
+            "active_part_cloth_cache": "",
+            "active_part_cloth_cache_rop": "",
+        }
+        if hou is None:
+            return result
+        if top_network is None:
+            top_path = self.node_config.get("top_network", "")
+            top_network = self.get_node(top_path)
+        if top_network is None:
+            raise RuntimeError(
+                "Configured TOP Network does not exist: {}".format(
+                    self.node_config.get("top_network", "")
+                )
+            )
+        result["top_network"] = top_network.path()
+
+        part_entries = {}
+        for part_name in sorted(self.node_config.get("parts", {}) or {}):
+            part_cloth_cache = self.get_part_cloth_cache_node(part_name)
+            if part_cloth_cache is None:
+                continue
+            self._configure_part_cloth_cache(part_name, part_cloth_cache)
+            part_cache_rop = part_cloth_cache.node("render")
+            if part_cache_rop is None or part_cache_rop.type().name() != "rop_geometry":
+                raise RuntimeError(
+                    "Part File Cache internal render ROP is unavailable: {}".format(
+                        part_cloth_cache.path()
+                    )
+                )
+            fetch_name = self._part_cloth_cache_fetch_name(part_name)
+            fetch = top_network.node(fetch_name)
+            created = False
+            if fetch is None:
+                fetch = top_network.createNode("ropfetch", fetch_name)
+                created = True
+            elif fetch.type().name() != "ropfetch":
+                raise RuntimeError(
+                    "{} exists but is not a ROP Fetch TOP".format(fetch_name)
+                )
+            self._configure_ropfetch_for_rop(fetch, part_cache_rop)
+            part_entries[part_name] = {
+                "fetch": fetch,
+                "cache": part_cloth_cache,
+                "rop": part_cache_rop,
+                "created": created,
+            }
+            result["part_cache_fetches"][part_name] = fetch.path()
+            result["part_cloth_caches"][part_name] = part_cloth_cache.path()
+            result["part_cloth_cache_rops"][part_name] = part_cache_rop.path()
+            if part_name == active_part:
+                result["active_fetch"] = fetch.path()
+                result["active_part_cloth_cache"] = part_cloth_cache.path()
+                result["active_part_cloth_cache_rop"] = part_cache_rop.path()
+            if created:
+                try:
+                    fetch.setPosition(hou.Vector2(2.4, -1.5 * max(1, len(part_entries))))
+                except Exception:
+                    pass
+
+        enabled_parts = [
+            part_name for part_name in self.solver_input_part_names(active_part)
+            if part_name in part_entries
+        ]
+        result["enabled_parts"] = list(enabled_parts)
+        disabled_parts = [
+            part_name for part_name in sorted(part_entries)
+            if part_name not in set(enabled_parts)
+        ]
+        result["disabled_parts"] = list(disabled_parts)
+        previous = wedge
+        collision_result = self.sync_collision_cache_top_node(
+            top_network=top_network,
+            upstream=previous
+        )
+        if collision_result.get("fetch"):
+            previous = self.get_node(collision_result.get("fetch", "")) or previous
+            result["collision_cache_fetch"] = collision_result.get("fetch", "")
+            result["collision_filecache"] = collision_result.get("filecache", "")
+            result["collision_filecache_rop"] = collision_result.get("rop", "")
+        enabled_set = set(enabled_parts)
+        for part_name in list(enabled_parts) + disabled_parts:
+            entry = part_entries[part_name]
+            fetch = entry["fetch"]
+            is_enabled = part_name in enabled_set
+            self._set_top_node_bypassed(fetch, not is_enabled)
+            if entry.get("created"):
+                self._set_top_node_input(fetch, previous)
+            else:
+                self._set_top_node_input_if_empty(fetch, previous)
+            previous = fetch
+            if is_enabled:
+                result["enabled_part_cache_fetches"].append(fetch.path())
+            else:
+                result["disabled_part_cache_fetches"].append(fetch.path())
+
+        input_cache_result = self.sync_solver_input_cache_top_node(
+            top_network=top_network,
+            upstream=previous,
+            active_part=active_part
+        )
+        if input_cache_result.get("fetch"):
+            previous = self.get_node(input_cache_result.get("fetch", "")) or previous
+            result["solver_input_cache_fetch"] = input_cache_result.get("fetch", "")
+            result["solver_input_filecache"] = input_cache_result.get("filecache", "")
+            result["solver_input_filecache_rop"] = input_cache_result.get("rop", "")
+
+        if downstream_fetch is not None:
+            self._set_top_node_input_if_empty(
+                downstream_fetch,
+                previous if previous is not None else wedge
+            )
+        return result
+
+    def sync_solver_input_cache_top_node(
+            self, top_network=None, upstream=None, active_part=None):
+        result = {"fetch": "", "filecache": "", "rop": ""}
+        if hou is None:
+            return result
+        if top_network is None:
+            top_network = self.get_node(self.node_config.get("top_network", ""))
+        if top_network is None:
+            return result
+        filecache = self.get_node(
+            (self.node_config.get("solver_input", {}) or {}).get("input_cache", "")
+        )
+        if filecache is None:
+            filecache = self.ensure_solver_input_cache_node(active_part=active_part)
+        if filecache is None or not self._node_type_matches(filecache, "filecache"):
+            return result
+        self._configure_solver_input_filecache(filecache, active_part=active_part)
+        render_rop = filecache.node("render")
+        if render_rop is None or render_rop.type().name() != "rop_geometry":
+            raise RuntimeError(
+                "Solver Input File Cache internal render ROP is unavailable: {}".format(
+                    filecache.path()
+                )
+            )
+        fetch = top_network.node("cloth_tool_velluminfetch")
+        created = False
+        if fetch is None:
+            fetch = top_network.createNode("ropfetch", "cloth_tool_velluminfetch")
+            created = True
+        elif fetch.type().name() != "ropfetch":
+            raise RuntimeError("cloth_tool_velluminfetch exists but is not a ROP Fetch TOP")
+        self._configure_ropfetch_for_rop(fetch, render_rop)
+        self._set_top_node_bypassed(fetch, False)
+        if created:
+            self._set_top_node_input(fetch, upstream)
+        else:
+            self._set_top_node_input_if_empty(fetch, upstream)
+        if created and upstream is not None:
+            try:
+                fetch.setPosition(upstream.position() + hou.Vector2(0, -1.5))
+            except Exception:
+                pass
+        result["fetch"] = fetch.path()
+        result["filecache"] = filecache.path()
+        result["rop"] = render_rop.path()
+        return result
+
+    def sync_collision_cache_top_node(self, top_network=None, upstream=None):
+        result = {"fetch": "", "filecache": "", "rop": ""}
+        if hou is None:
+            return result
+        if top_network is None:
+            top_network = self.get_node(self.node_config.get("top_network", ""))
+        if top_network is None:
+            return result
+        self.ensure_collision_flow_nodes(create_missing=False)
+        filecache = self.get_collision_filecache_node()
+        if filecache is None:
+            return result
+        self._configure_collision_filecache(filecache)
+        render_rop = filecache.node("render")
+        if render_rop is None or render_rop.type().name() != "rop_geometry":
+            raise RuntimeError(
+                "Collision File Cache internal render ROP is unavailable: {}".format(
+                    filecache.path()
+                )
+            )
+        fetch = top_network.node("cloth_tool_colfetch")
+        created = False
+        if fetch is None:
+            fetch = top_network.createNode("ropfetch", "cloth_tool_colfetch")
+            created = True
+        elif fetch.type().name() != "ropfetch":
+            raise RuntimeError("cloth_tool_colfetch exists but is not a ROP Fetch TOP")
+        self._configure_ropfetch_for_rop(fetch, render_rop)
+        self._set_top_node_bypassed(fetch, False)
+        if created:
+            self._set_top_node_input(fetch, upstream)
+        else:
+            self._set_top_node_input_if_empty(fetch, upstream)
+        if created and upstream is not None:
+            try:
+                fetch.setPosition(upstream.position() + hou.Vector2(0, -1.5))
+            except Exception:
+                pass
+        result["fetch"] = fetch.path()
+        result["filecache"] = filecache.path()
+        result["rop"] = render_rop.path()
+        return result
+
+    def _part_cloth_cache_fetch_name(self, part_name):
+        return "cloth_tool_clothoutfetch_{}".format(
+            self._safe_pdg_attribute_name(part_name)
+        )
+
+    def _configure_ropfetch_for_rop(self, fetch, rop_node):
+        if fetch is None or rop_node is None:
+            return False
+        roppath_parm = fetch.parm("roppath")
+        if roppath_parm is not None:
+            roppath_parm.set(rop_node.path())
+        frame_generation_parm = fetch.parm("framegeneration")
+        if frame_generation_parm is not None:
+            frame_generation_parm.set(3)
+        self._set_scene_frame_range(fetch, ("range1", "range2", "range3"))
+        cook_type_parm = fetch.parm("pdg_cooktype")
+        if cook_type_parm is not None:
+            cook_type_parm.set(1)
+        return True
+
+    def _set_top_node_input(self, node, upstream, input_index=0):
+        if node is None:
+            return False
+        try:
+            node.setInput(input_index, upstream)
+            return True
+        except Exception:
+            return False
+
+    def _set_top_node_input_if_empty(self, node, upstream, input_index=0):
+        if node is None:
+            return False
+        try:
+            if node.input(input_index) is not None:
+                return False
+        except Exception:
+            return False
+        if upstream is None:
+            return False
+        return self._set_top_node_input(node, upstream, input_index)
+
+    def _set_top_node_bypassed(self, node, bypassed):
+        if node is None:
+            return False
+        try:
+            node.bypass(bool(bypassed))
+            return True
+        except Exception:
+            return False
+
     def ensure_version_top_nodes(self, part_name):
         """Create a managed File Cache and Wedge -> ROP Fetch TOP chain."""
         top_path = self.node_config.get("top_network", "")
@@ -2547,20 +3879,26 @@ class NodeManager(object):
             raise RuntimeError("Configured TOP Network does not exist: {}".format(top_path))
 
         wedge = top_network.node("cloth_tool_wedge")
+        wedge_created = False
         if wedge is None:
             wedge = top_network.createNode("wedge", "cloth_tool_wedge")
+            wedge_created = True
         elif wedge.type().name() != "wedge":
             raise RuntimeError("cloth_tool_wedge exists but is not a Wedge TOP")
 
         fetch = top_network.node("cloth_tool_ropfetch")
+        fetch_created = False
         if fetch is None:
             fetch = top_network.createNode("ropfetch", "cloth_tool_ropfetch")
+            fetch_created = True
         elif fetch.type().name() != "ropfetch":
             raise RuntimeError("cloth_tool_ropfetch exists but is not a ROP Fetch TOP")
 
         preview_fetch = top_network.node("cloth_tool_previewfetch")
+        preview_fetch_created = False
         if preview_fetch is None:
             preview_fetch = top_network.createNode("ropfetch", "cloth_tool_previewfetch")
+            preview_fetch_created = True
         elif preview_fetch.type().name() != "ropfetch":
             raise RuntimeError("cloth_tool_previewfetch exists but is not a ROP Fetch TOP")
 
@@ -2569,9 +3907,8 @@ class NodeManager(object):
         if solver_node is None:
             raise RuntimeError("Configured Solver node does not exist: {}".format(solver_path))
         sop_network = solver_node.parent()
-        cache_name = "cloth_tool_filecache_{}".format(
-            self._safe_pdg_attribute_name(part_name)
-        )
+        cache_key = self.version_cache_key(part_name)
+        cache_name = self.version_file_cache_name(part_name)
         file_cache = sop_network.node(cache_name)
         if file_cache is None:
             file_cache = sop_network.createNode("filecache", cache_name)
@@ -2588,21 +3925,52 @@ class NodeManager(object):
                 )
             )
 
-        preview_rop = self._ensure_preview_rop(part_name)
+        preview_rop = self._ensure_preview_rop(cache_key)
 
-        fetch.setInput(0, wedge)
-        preview_fetch.setInput(0, fetch)
-        wedge.setPosition(hou.Vector2(0, 0))
-        fetch.setPosition(hou.Vector2(0, -1.5))
-        preview_fetch.setPosition(hou.Vector2(0, -3.0))
-        return wedge, fetch, preview_fetch, file_cache, render_rop, preview_rop
+        part_cache_result = self.sync_part_cloth_cache_top_nodes(
+            active_part=part_name,
+            top_network=top_network,
+            wedge=wedge,
+            downstream_fetch=fetch
+        )
+        if wedge_created:
+            wedge.setPosition(hou.Vector2(0, 0))
+        if fetch_created:
+            if part_cache_result.get("enabled_part_cache_fetches"):
+                fetch.setPosition(hou.Vector2(0, -3.0))
+            else:
+                fetch.setPosition(hou.Vector2(0, -1.5))
+        if preview_fetch_created:
+            if part_cache_result.get("enabled_part_cache_fetches"):
+                preview_fetch.setPosition(hou.Vector2(0, -4.5))
+            else:
+                preview_fetch.setPosition(hou.Vector2(0, -3.0))
+        return (
+            wedge,
+            part_cache_result,
+            fetch,
+            preview_fetch,
+            file_cache,
+            render_rop,
+            preview_rop,
+            cache_key
+        )
 
     def configure_version_top_nodes(
         self, part_name, base_params, multipliers, parm_map, versions=None,
         preview_options=None
     ):
         preview_options = preview_options or {}
-        wedge, fetch, preview_fetch, file_cache, render_rop, preview_rop = (
+        (
+            wedge,
+            part_cache_result,
+            fetch,
+            preview_fetch,
+            file_cache,
+            render_rop,
+            preview_rop,
+            cache_key
+        ) = (
             self.ensure_version_top_nodes(part_name)
         )
         vellum_path = self.get_vellum_node_path(part_name)
@@ -2679,17 +4047,26 @@ class NodeManager(object):
         self._set_scene_frame_range(file_cache, ("f1", "f2", "f3"))
         self._set_scene_frame_range(render_rop, ("f1", "f2", "f3"))
         file_cache.parm("loadfromdisk").set(1)
+        self._ensure_role_info_for_file_paths()
         self._set_pdg_hscript_file_path(
             file_cache.parm("file"),
-            self._safe_pdg_attribute_name(part_name),
+            cache_key,
             version_attr_name
         )
         file_cache.parm("basename").set(
-            "{}_{}.$F4".format(
-                self._safe_pdg_attribute_name(part_name),
+            "{}{}_{}.$F4".format(
+                self._role_file_prefix_expression(),
+                cache_key,
                 version_attr_name
             )
         )
+        self.node_config["version_cache"] = {
+            "key": cache_key,
+            "mode": self.get_solver_input_mode(),
+            "active_part": part_name,
+            "file_cache": file_cache.path(),
+            "render_rop": render_rop.path(),
+        }
         fetch.parm("roppath").set(render_rop.path())
         fetch.parm("framegeneration").set(3)
         self._set_scene_frame_range(fetch, ("range1", "range2", "range3"))
@@ -2698,10 +4075,11 @@ class NodeManager(object):
             cook_type_parm.set(1)
         preview_enabled = bool(preview_options.get("enabled", True))
         if preview_enabled:
-            preview_fetch.setInput(0, fetch)
+            self._set_top_node_bypassed(preview_fetch, False)
+            self._set_top_node_input_if_empty(preview_fetch, fetch)
             self._set_preview_rop_options(
                 preview_rop,
-                self._safe_pdg_attribute_name(part_name),
+                cache_key,
                 version_attr_name,
                 preview_options
             )
@@ -2712,9 +4090,27 @@ class NodeManager(object):
             if preview_cook_type_parm is not None:
                 preview_cook_type_parm.set(1)
         else:
-            preview_fetch.setInput(0, None)
+            self._set_top_node_bypassed(preview_fetch, True)
         return {
             "wedge": wedge.path(),
+            "collision_cache_fetch": part_cache_result.get("collision_cache_fetch", ""),
+            "collision_filecache": part_cache_result.get("collision_filecache", ""),
+            "collision_filecache_rop": part_cache_result.get("collision_filecache_rop", ""),
+            "solver_input_cache_fetch": part_cache_result.get("solver_input_cache_fetch", ""),
+            "solver_input_filecache": part_cache_result.get("solver_input_filecache", ""),
+            "solver_input_filecache_rop": part_cache_result.get("solver_input_filecache_rop", ""),
+            "solver_cache_key": cache_key,
+            "solver_input_mode": self.get_solver_input_mode(),
+            "part_cache_fetch": part_cache_result.get("active_fetch", ""),
+            "part_cache_fetches": dict(part_cache_result.get("part_cache_fetches", {})),
+            "enabled_part_cache_fetches": list(part_cache_result.get("enabled_part_cache_fetches", [])),
+            "disabled_part_cache_fetches": list(part_cache_result.get("disabled_part_cache_fetches", [])),
+            "part_cloth_cache": part_cache_result.get("active_part_cloth_cache", ""),
+            "part_cloth_cache_rop": part_cache_result.get("active_part_cloth_cache_rop", ""),
+            "part_cloth_caches": dict(part_cache_result.get("part_cloth_caches", {})),
+            "part_cloth_cache_rops": dict(part_cache_result.get("part_cloth_cache_rops", {})),
+            "enabled_parts": list(part_cache_result.get("enabled_parts", [])),
+            "disabled_parts": list(part_cache_result.get("disabled_parts", [])),
             "fetch": fetch.path(),
             "preview_fetch": preview_fetch.path(),
             "file_cache": file_cache.path(),
@@ -2752,14 +4148,25 @@ class NodeManager(object):
         solver_node = self.get_node(self.node_config.get("solver_node", ""))
         if solver_node is None:
             return None
+        configured = self.get_node(
+            (self.node_config.get("version_cache", {}) or {}).get("file_cache", "")
+        )
+        if configured is not None and self._node_type_matches(configured, "filecache"):
+            return configured
         if not part_name:
             part_name = self._active_generated_part_name()
         if not part_name:
             return None
-        cache_name = "cloth_tool_filecache_{}".format(
-            self._safe_pdg_attribute_name(part_name)
-        )
+        cache_name = self.version_file_cache_name(part_name)
         return solver_node.parent().node(cache_name)
+
+    def version_cache_key(self, active_part=None):
+        return self.solver_input_cache_key(active_part)
+
+    def version_file_cache_name(self, active_part=None):
+        return "cloth_tool_filecache_{}".format(
+            self._safe_pdg_attribute_name(self.version_cache_key(active_part))
+        )
 
     def is_top_node_cooking(self, node_path):
         node = self.get_node(node_path)
@@ -2778,10 +4185,17 @@ class NodeManager(object):
         solver_node = self.get_node(self.node_config.get("solver_node", ""))
         if solver_node is None:
             return ""
-        prefix = "cloth_tool_filecache_"
-        for node in solver_node.parent().children():
-            if node.name().startswith(prefix):
-                return node.name()[len(prefix):]
+        cache_key = (
+            self.node_config.get("version_cache", {}) or {}
+        ).get("key", "")
+        if cache_key:
+            return cache_key
+        for prefix in ("cloth_tool_filecache_", "cloth_tool_"):
+            for node in solver_node.parent().children():
+                if (
+                        node.name().startswith(prefix)
+                        and self._node_type_matches(node, "filecache")):
+                    return node.name()[len(prefix):]
         return ""
 
     def _safe_pdg_attribute_name(self, value):
@@ -2808,12 +4222,28 @@ class NodeManager(object):
             return
         parm.deleteAllKeyframes()
         parm.set(
-            "$HIP/cloth_versions/{}_`if(haspdgattrib(\"{}\"), pdgattrib(\"{}\", 0), 1)`.$F4.bgeo.sc".format(
+            "$HIP/cloth_versions/{}{}_`if(haspdgattrib(\"{}\"), pdgattrib(\"{}\", 0), 1)`.$F4.bgeo.sc".format(
+                self._role_file_prefix_expression(),
                 part_name,
                 version_attr_name,
                 version_attr_name
             )
         )
+
+    def _role_file_prefix_expression(self):
+        info_path = self.node_config.get("role_info_node", "")
+        node = self.get_node(info_path)
+        parm = node.parm("role_name") if node is not None else None
+        if parm is None:
+            return ""
+        return "`chs(\"{}/role_name\")`_".format(node.path())
+
+    def _ensure_role_info_for_file_paths(self):
+        if self.node_config.get("scene_role_name") or self.node_config.get("role_info_node"):
+            self.sync_scene_role_info_node(
+                self.node_config.get("scene_role_name", "")
+                or self.infer_scene_role_name()
+            )
 
     def _ensure_preview_rop(self, part_name):
         out_network = self.get_node("/out")
@@ -2853,7 +4283,8 @@ class NodeManager(object):
         if picture_parm is not None:
             picture_parm.deleteAllKeyframes()
             picture_parm.set(
-                "$HIP/cloth_previews/{}_`if(haspdgattrib(\"{}\"), pdgattrib(\"{}\", 0), 1)`.$F4.jpg".format(
+                "$HIP/cloth_previews/{}{}_`if(haspdgattrib(\"{}\"), pdgattrib(\"{}\", 0), 1)`.$F4.jpg".format(
+                    self._role_file_prefix_expression(),
                     part_name,
                     version_attr_name,
                     version_attr_name
