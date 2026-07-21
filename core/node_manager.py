@@ -1767,10 +1767,11 @@ class NodeManager(object):
         self._set_menu_parm_if_valid(attach, "grouptype", "points")
         self._apply_flow_node_enabled(part_name, "vellumconstraint_attach", attach)
 
-        self._set_menu_parm_if_valid(pin, "constrainttype", ("soft", "distance"))
+        self._set_menu_parm_if_valid(pin, "constrainttype", "pin" )
         self._set_node_parm_if_exists(pin, "group", primitive_group_name)
         self._set_menu_parm_if_valid(pin, "grouptype", "prims")
         self._set_node_parm_if_exists(pin, "matchanimation", 1)
+        self._set_menu_parm_if_valid(pin, "pintype", "soft")
         self._set_menu_parm_if_valid(pin, "pinrotation", "none")
         self._set_menu_parm_if_valid(pin, "stretchstiffnessscalemode", "attrib")
         self._set_node_parm_if_exists(pin, "stretchstiffnessattrib", glue_attribute_name)
