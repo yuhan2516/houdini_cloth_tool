@@ -21,11 +21,11 @@
   },
   "alembic_display": "/obj/HanMing/full_abc",
   "alembic_node": "/obj/HanMing/full_abc",
-  "centriod_out": "",
-  "collision_vlp_trans": "/obj/HanMing_cloth/vlp_trans4",
+  "centriod_out": "/obj/HanMing_cloth/centriod_out",
+  "cloth_parts_root": "/obj/HanMing_cloth/cloth_out",
   "collision_filecache": "/obj/HanMing_cloth/filecache_outcol",
   "collision_out": "/obj/HanMing_cloth/col_out",
-  "cloth_parts_root": "/obj/HanMing_cloth/cloth_out",
+  "collision_vlp_trans": "/obj/HanMing_cloth/vlp_trans4",
   "flow": {
     "vlp_trans": {}
   },
@@ -7755,14 +7755,23 @@
     }
   },
   "role_info_node": "/obj/null1",
+  "scene_role_name": "HanMing",
   "solver_input": {
+    "input_cache": "/obj/HanMing_cloth/filecache_vellumin",
     "merge": "/obj/HanMing_cloth/merge_solver_input",
-    "mode": "selected_parts",
+    "mode": "all_parts",
     "null": "/obj/HanMing_cloth/null_solver_input",
     "parts": [
       "chenyi",
       "kuzi",
-      "peishi"
+      "peishi",
+      "piaodai",
+      "pijian",
+      "qunzi",
+      "waichenyi",
+      "waiqunzi",
+      "xiuzi",
+      "yaodai"
     ],
     "selected_parts": [
       "chenyi",

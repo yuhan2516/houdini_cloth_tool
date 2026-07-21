@@ -2,6 +2,12 @@
 
 
 class ClothAssetData(object):
+    """In-memory state shared by assignment UI and Houdini node sync.
+
+    This object deliberately has no Houdini dependency.  It owns list identity,
+    uniqueness rules, manual output overrides, and auto-match exclusions so the
+    UI can update quickly before slower scene-node synchronization happens.
+    """
     def __init__(self):
         self.abc_path = ""
         self.all_objects = []

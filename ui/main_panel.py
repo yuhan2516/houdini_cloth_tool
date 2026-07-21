@@ -1434,6 +1434,12 @@ class ClothGraphicPanelDialog(QtWidgets.QDialog):
 
 
 class HoudiniClothToolPanel(QtWidgets.QWidget):
+    """Main Qt panel orchestrating assignment, node generation and versioning.
+
+    The panel owns user interaction and transient UI caches.  Durable scene
+    mutations are delegated to NodeManager, while serializable assignment state
+    is mirrored to Houdini userData so a reopened HIP can restore the tool UI.
+    """
     def __init__(self, parent=None):
         super(HoudiniClothToolPanel, self).__init__(parent)
         if parent is not None:
@@ -2659,6 +2665,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.cloth_graphic_panel.activateWindow()
 
     def _on_generate_graphics_from_cloth_parts(self):
+        """Capture viewport thumbnails for cloth parts as graphic selector zones."""
         if not self.data.cloth_parts:
             self._log("No cloth parts are available for graphic generation.")
             return
@@ -3223,6 +3230,12 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             self.abc_path_edit.setText(path)
 
     def _on_load_abc(self):
+        """Load/parse the Alembic source and refresh classification state.
+
+        With auto-classify enabled this is a fresh forward classification.
+        Without it, existing UI/Houdini assignments are preserved as much as
+        possible so a user does not lose manual grouping by reloading the ABC.
+        """
         abc_path = self.abc_path_edit.text().strip()
         objects = []
         try:
@@ -3290,6 +3303,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         return any(paths for paths in values.get("parts", {}).values())
 
     def _restore_assignment_state_from_houdini(self):
+        """Restore UI state from the current HIP without fallback display parsing."""
         try:
             if not self.isVisible():
                 return
@@ -4892,10 +4906,13 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             return
         preset_name = self.preset_combo.currentText()
         preset = self.preset_manager.get(preset_name)
+        if not preset:
+            self._log("Preset is empty or missing: {}".format(preset_name))
+            return
         params = {
             name: preset[name]
             for name in self.vellum_config.get("parm_map", {})
-            if name in preset
+            if name in preset and preset[name] is not None
         }
         exponents = {
             name: preset.get(name + "_exp", self._current_exponents().get(name, 0))
@@ -4906,6 +4923,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
                 self.data.active_part, params, exponents
             )
             self._update_param_sync_baseline()
+        self._refresh_visible_vellum_parameters()
         self._log("Applied preset: {}".format(preset_name))
 
     def _on_save_preset(self):
@@ -4915,9 +4933,14 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         name, ok = QtWidgets.QInputDialog.getText(self, "Preset Name", "Preset name:")
         if not ok or not name:
             return
-        preset = self._base_ui_params()
+        preset = {
+            key: value
+            for key, value in self._base_ui_params().items()
+            if value is not None
+        }
         for param_name, exponent in self._current_exponents().items():
-            preset[param_name + "_exp"] = exponent
+            if exponent is not None:
+                preset[param_name + "_exp"] = exponent
         self.preset_manager.set(name, preset)
         self._refresh_preset_combo()
         self.preset_combo.setCurrentText(name)
@@ -4933,6 +4956,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             self._current_exponents()
         )
         self._update_param_sync_baseline()
+        self._refresh_visible_vellum_parameters()
         self._log("Applied parameters to {}.".format(self.data.active_part))
 
     def _on_apply_all_params(self):
@@ -4944,9 +4968,11 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         for part_name in self.data.cloth_parts:
             self.param_manager.apply_state_to_part(part_name, params, exponents)
         self._update_param_sync_baseline()
+        self._refresh_visible_vellum_parameters()
         self._log("Applied parameters to all parts.")
 
     def _on_generate_versions(self):
+        """Generate wedge versions and configure matching TOP/File Cache nodes."""
         if not self.data.active_part:
             self._log("Select a cloth part before generating versions.")
             return
@@ -5061,6 +5087,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             )
 
     def _on_cook_versions(self):
+        """Cook generated versions, reusing cache records with matching signatures."""
         if not self.version_data:
             self._log("Generate versions before cooking.")
             return
@@ -5146,6 +5173,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self._log("Restored base parameters for {}.".format(part_name))
 
     def _poll_version_cook(self):
+        """Poll asynchronous TOP cook and refresh preview/cache state on completion."""
         if not self.current_cook_node_path:
             self.cook_monitor_timer.stop()
             return
@@ -5843,6 +5871,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self._log("Refreshed output matches for all cloth parts.")
 
     def _refresh_output_matches_for_all_parts(self):
+        """Recompute cached output matches only when the user explicitly refreshes."""
         self._output_match_cache = {}
         rows = []
         for part_name in sorted(self.data.cloth_parts):
@@ -6412,6 +6441,11 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             except Exception:
                 pass
         return values or [1.0]
+
+    def _refresh_visible_vellum_parameters(self):
+        self._refresh_native_parm_nodes()
+        if hasattr(self, "dynamic_parm_editor"):
+            self.dynamic_parm_editor.refresh_values()
 
     def _current_preview_options(self):
         frame_start = self.preview_frame_start_spin.value()

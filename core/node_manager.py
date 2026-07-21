@@ -26,6 +26,12 @@ except NameError:
 
 
 class NodeManager(object):
+    """Houdini-facing service for node paths, generated networks and TOPs.
+
+    The UI routes scene mutation through this class instead of calling HOM
+    directly.  That keeps role templates, generated-node names, file cache
+    paths, TOP wiring and scene-state recovery under one consistent policy.
+    """
     STATE_USER_DATA_KEY = "houdini_cloth_tool_state"
     ROLE_USER_DATA_KEY = "houdini_cloth_tool_roles"
     DEFAULT_SCENE_ROLE_NAME = "xuezu"
@@ -662,6 +668,8 @@ class NodeManager(object):
         return missing
 
     def set_node_parm(self, node_path, parm_name, value):
+        if value is None:
+            return False
         node = self.get_node(node_path)
         if node is None:
             return False
@@ -672,8 +680,11 @@ class NodeManager(object):
             parm.deleteAllKeyframes()
         except Exception:
             pass
-        parm.set(value)
-        return True
+        try:
+            parm.set(value)
+            return True
+        except Exception:
+            return False
 
     def get_node_parm(self, node_path, parm_name, default=None):
         node = self.get_node(node_path)
@@ -1135,7 +1146,12 @@ class NodeManager(object):
             ]
 
     def ensure_solver_input_nodes(self, active_part=None, mode=None, selected_parts=None):
-        """Merge selected part pack streams into a fixed null feeding the solver."""
+        """Merge selected part pack streams into a fixed solver-input cache chain.
+
+        The tool supports three user-facing scopes: active part, selected parts
+        and all parts.  Only the merge/null/cache helper nodes are maintained
+        here; the final solver connection remains user-controlled in the scene.
+        """
         mode = self._normalized_solver_input_mode(mode or self.get_solver_input_mode())
         solver_input_data = self.node_config.setdefault("solver_input", {})
         if selected_parts is not None:
@@ -1166,6 +1182,9 @@ class NodeManager(object):
         pack_nodes = self._solver_input_pack_nodes(active_part, result["mode"])
         if not pack_nodes:
             if result["mode"] == "selected_parts":
+                # Keep helper nodes valid even when the user intentionally
+                # selects an empty set.  Downstream TOP nodes can then still
+                # reference filecache_vellumin without rebuilding the network.
                 cleared = self._clear_existing_solver_input_nodes(parent)
                 if cleared.get("updated"):
                     data = self.node_config.setdefault("solver_input", {})
@@ -1262,7 +1281,12 @@ class NodeManager(object):
 
     def ensure_solver_input_cache_node(
             self, parent=None, null_node=None, active_part=None):
-        """Create/configure the fixed cache directly after null_solver_input."""
+        """Create/configure the fixed cache directly after null_solver_input.
+
+        The cache file name is derived from the solver input scope, not just
+        the active part, so active/selected/all cooks do not overwrite each
+        other when the user changes merge_solver_input mode.
+        """
         if hou is None:
             return None
         if null_node is None:
@@ -3702,6 +3726,9 @@ class NodeManager(object):
             entry = part_entries[part_name]
             fetch = entry["fetch"]
             is_enabled = part_name in enabled_set
+            # Disabled part caches stay in the TOP chain but are bypassed.
+            # This preserves a complete, predictable graph while letting
+            # merge_solver_input decide which parts actually cook.
             self._set_top_node_bypassed(fetch, not is_enabled)
             if entry.get("created"):
                 self._set_top_node_input(fetch, previous)
@@ -3733,6 +3760,7 @@ class NodeManager(object):
 
     def sync_solver_input_cache_top_node(
             self, top_network=None, upstream=None, active_part=None):
+        """Ensure the TOP ropfetch that cooks filecache_vellumin."""
         result = {"fetch": "", "filecache": "", "rop": ""}
         if hou is None:
             return result
@@ -3779,6 +3807,7 @@ class NodeManager(object):
         return result
 
     def sync_collision_cache_top_node(self, top_network=None, upstream=None):
+        """Ensure the TOP ropfetch for the shared collision pre-cache."""
         result = {"fetch": "", "filecache": "", "rop": ""}
         if hou is None:
             return result
@@ -3872,7 +3901,12 @@ class NodeManager(object):
             return False
 
     def ensure_version_top_nodes(self, part_name):
-        """Create a managed File Cache and Wedge -> ROP Fetch TOP chain."""
+        """Create or locate the managed Wedge/File Cache/ROP Fetch chain.
+
+        Existing TOP nodes are reused and only empty inputs are filled.  This
+        protects hand-adjusted layouts and custom links while still allowing
+        missing nodes to be generated for a fresh file.
+        """
         top_path = self.node_config.get("top_network", "")
         top_network = self.get_node(top_path)
         if top_network is None:
@@ -3960,6 +3994,7 @@ class NodeManager(object):
         self, part_name, base_params, multipliers, parm_map, versions=None,
         preview_options=None
     ):
+        """Write generated version values into Wedge TOP and cache expressions."""
         preview_options = preview_options or {}
         (
             wedge,
@@ -4017,6 +4052,8 @@ class NodeManager(object):
                 parm.set(value)
             for value_index, value in enumerate(values, 1):
                 wedge.parm("floatvalue{}_{}".format(index, value_index)).set(value)
+            # HScript PDG expressions evaluate correctly during TOP cooking and
+            # fall back to the base value during ordinary viewport evaluation.
             self._set_pdg_hscript_expression(
                 target,
                 attribute_name,

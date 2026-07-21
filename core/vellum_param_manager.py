@@ -18,6 +18,8 @@ class VellumParamManager(object):
     def set_params(self, vellum_node_path, params):
         result = {}
         for ui_name, value in params.items():
+            if value is None:
+                continue
             parm_name = self.parm_map.get(ui_name, ui_name)
             result[ui_name] = self.node_manager.set_node_parm(
                 vellum_node_path, parm_name, value
@@ -35,6 +37,8 @@ class VellumParamManager(object):
     def set_exponents(self, vellum_node_path, exponents):
         result = {}
         for ui_name, value in exponents.items():
+            if value is None:
+                continue
             parm_name = self.exponent_map.get(ui_name)
             if parm_name:
                 result[ui_name] = self.node_manager.set_node_parm(
