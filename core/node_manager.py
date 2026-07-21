@@ -1728,6 +1728,7 @@ class NodeManager(object):
         vellumcloth = self.get_node(part_data.get("vellumcloth", ""))
         attach = self.get_node(part_data.get("vellumconstraint_attach", ""))
         pin = self.get_node(part_data.get("vellumconstraint_pin", ""))
+        vellumpack = self.get_node(part_data.get("vellumpack", ""))
 
         self._set_node_parm_if_exists(primitive_group, "groupname", primitive_group_name)
         self._set_node_parm_if_exists(primitive_group, "basegroup", "")
@@ -1766,12 +1767,14 @@ class NodeManager(object):
         self._set_menu_parm_if_valid(attach, "grouptype", "points")
         self._apply_flow_node_enabled(part_name, "vellumconstraint_attach", attach)
 
-        self._set_menu_parm_if_valid(pin, "constrainttype", "pin")
+        self._set_menu_parm_if_valid(pin, "constrainttype", ("soft", "distance"))
         self._set_node_parm_if_exists(pin, "group", primitive_group_name)
         self._set_menu_parm_if_valid(pin, "grouptype", "prims")
         self._set_node_parm_if_exists(pin, "matchanimation", 1)
+        self._set_menu_parm_if_valid(pin, "pinrotation", "none")
         self._set_menu_parm_if_valid(pin, "stretchstiffnessscalemode", "attrib")
         self._set_node_parm_if_exists(pin, "stretchstiffnessattrib", glue_attribute_name)
+        self._set_node_parm_if_exists(vellumpack, "doname", 1)
 
     def _connect_part_vellum_second_inputs(self, part_name):
         part_data = self.node_config.setdefault("parts", {}).setdefault(part_name, {})
@@ -2068,12 +2071,16 @@ class NodeManager(object):
         parm = node.parm(parm_name) if node is not None else None
         if parm is None:
             return False
+        values = value if isinstance(value, (list, tuple)) else (value,)
         try:
-            if value in parm.menuItems():
-                parm.set(value)
-                return True
+            menu_items = parm.menuItems()
+            for item in values:
+                if item in menu_items:
+                    parm.set(item)
+                    return True
         except Exception:
             pass
+        value = values[0] if values else value
         try:
             parm.set(value)
             return True
@@ -2093,8 +2100,13 @@ class NodeManager(object):
         flow = part_data.setdefault("flow", {})
         node_flow = flow.setdefault(key, {})
         if "enabled" not in node_flow:
-            node_flow["enabled"] = True
+            node_flow["enabled"] = self._default_flow_node_enabled(key)
         return bool(node_flow.get("enabled", True))
+
+    def _default_flow_node_enabled(self, key):
+        if key == "vellumconstraint_attach":
+            return False
+        return True
 
     def set_part_flow_node_enabled(self, part_name, key, enabled):
         part_data = self.node_config.setdefault("parts", {}).setdefault(part_name, {})
@@ -2106,6 +2118,14 @@ class NodeManager(object):
         self._configure_part_flow_parameters(part_name)
         return node is not None
 
+    def set_all_part_flow_node_enabled(self, key, enabled):
+        result = {}
+        for part_name in sorted(self.node_config.get("parts", {}) or {}):
+            result[part_name] = self.set_part_flow_node_enabled(
+                part_name, key, enabled
+            )
+        return result
+
     def get_part_flow_vlp_mult(self, part_name):
         return self.get_global_vlp_trans_mult()
 
@@ -2114,18 +2134,18 @@ class NodeManager(object):
             self.node_config
             .setdefault("flow", {})
             .setdefault("vlp_trans", {})
-            .get("mult", 1.0)
+            .get("mult", 0.1)
         )
         try:
             return float(value)
         except Exception:
-            return 1.0
+            return 0.1
 
     def set_global_vlp_trans_mult(self, value):
         try:
             value = float(value)
         except Exception:
-            value = 1.0
+            value = 0.1
         self.node_config.setdefault("flow", {}).setdefault("vlp_trans", {})["mult"] = value
         for part_name, part_data in self.node_config.get("parts", {}).items():
             part_data.setdefault("flow", {}).setdefault("vlp_trans", {})["mult"] = value
@@ -2142,11 +2162,11 @@ class NodeManager(object):
         node = self.get_node(part_data.get("vlp_trans", ""))
         value = self.get_node_parm(node.path(), "mult", None) if node is not None else None
         if value is None:
-            value = part_data.setdefault("flow", {}).setdefault("vlp_trans", {}).get("mult", 1.0)
+            value = part_data.setdefault("flow", {}).setdefault("vlp_trans", {}).get("mult", 0.1)
         try:
             return float(value)
         except Exception:
-            return 1.0
+            return 0.1
 
     def set_part_flow_vlp_mult(self, part_name, value):
         self.set_global_vlp_trans_mult(value)

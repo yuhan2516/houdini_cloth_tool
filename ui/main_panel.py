@@ -2081,11 +2081,14 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.vlp_mult_spin.setRange(-1000000.0, 1000000.0)
         self.vlp_mult_spin.setDecimals(4)
         self.vlp_mult_spin.setSingleStep(0.1)
-        self.vlp_mult_spin.setValue(1.0)
+        self.vlp_mult_spin.setValue(0.1)
+        self.btn_apply_flow_controls_all = QtWidgets.QPushButton("Apply Flow Controls To All Parts")
         controls.addWidget(self.attach_constraint_chk)
         controls.addSpacing(16)
         controls.addWidget(QtWidgets.QLabel("VLP Trans Mult"))
         controls.addWidget(self.vlp_mult_spin)
+        controls.addSpacing(16)
+        controls.addWidget(self.btn_apply_flow_controls_all)
         controls.addStretch()
         layout.addLayout(controls)
 
@@ -2465,6 +2468,9 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.btn_refresh_node_flow.clicked.connect(self._refresh_node_flow_table)
         self.attach_constraint_chk.toggled.connect(self._on_attach_constraint_toggled)
         self.vlp_mult_spin.valueChanged.connect(self._on_vlp_mult_changed)
+        self.btn_apply_flow_controls_all.clicked.connect(
+            self._on_apply_flow_controls_to_all_parts
+        )
         self.solver_input_mode_combo.currentIndexChanged.connect(
             self._on_solver_input_mode_changed
         )
@@ -3875,7 +3881,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self._refresh_solver_input_part_controls()
         if not active_part:
             self.attach_constraint_chk.setChecked(False)
-            self.vlp_mult_spin.setValue(1.0)
+            self.vlp_mult_spin.setValue(0.1)
             self.node_flow_status_label.setText("Select a cloth part to control its node flow.")
             self.node_flow_map.set_node_status({})
             self.attach_constraint_chk.blockSignals(False)
@@ -4010,6 +4016,26 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.node_manager.set_part_flow_vlp_mult(self.data.active_part, value)
         self._sync_node_config_from_manager()
         self._refresh_node_flow_table()
+
+    def _on_apply_flow_controls_to_all_parts(self):
+        if not self.data.cloth_parts:
+            self._log("No cloth parts to update.")
+            return
+        attach_enabled = self.attach_constraint_chk.isChecked()
+        mult_value = self.vlp_mult_spin.value()
+        self.node_manager.set_global_vlp_trans_mult(mult_value)
+        self.node_manager.set_all_part_flow_node_enabled(
+            "vellumconstraint_attach",
+            attach_enabled
+        )
+        self._sync_node_config_from_manager()
+        self._refresh_node_flow_table()
+        self._log(
+            "Applied flow controls to all parts: VLP mult {mult:g}, Attach {attach}.".format(
+                mult=mult_value,
+                attach="On" if attach_enabled else "Off"
+            )
+        )
 
     def _on_open_attribute_paint(self):
         if not self.data.active_part:

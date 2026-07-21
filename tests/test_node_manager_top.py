@@ -654,17 +654,21 @@ class NodeManagerTopTests(unittest.TestCase):
             self.assertEqual(vlp_trans.parm("mult").eval(), 3.5)
             self.assertEqual(vellumcloth.parm("constrainttype").evalAsString(), "cloth")
             self.assertEqual(attach.parm("constrainttype").evalAsString(), "attach")
-            self.assertEqual(pin.parm("constrainttype").evalAsString(), "pin")
+            self.assertEqual(pin.parm("constrainttype").evalAsString(), "distance")
             self.assertEqual(vellumcloth.parm("group").eval(), "yifu_coat")
             self.assertEqual(vellumcloth.parm("grouptype").evalAsString(), "prims")
-            self.assertEqual(vellumcloth.parm("pingroup").eval(), "")
+            self.assertEqual(vellumcloth.parm("pingroup").eval(), "pin_coat")
             self.assertEqual(attach.parm("group").eval(), "pin_coat")
             self.assertEqual(attach.parm("grouptype").evalAsString(), "points")
             self.assertEqual(pin.parm("group").eval(), "yifu_coat")
             self.assertEqual(pin.parm("grouptype").evalAsString(), "prims")
             self.assertEqual(pin.parm("matchanimation").eval(), 1)
+            if pin.parm("pinrotation") is not None:
+                self.assertEqual(pin.parm("pinrotation").evalAsString(), "none")
             self.assertEqual(pin.parm("stretchstiffnessscalemode").evalAsString(), "attrib")
             self.assertEqual(pin.parm("stretchstiffnessattrib").eval(), "gluecoat")
+            if vellumpack.parm("doname") is not None:
+                self.assertEqual(vellumpack.parm("doname").eval(), 1)
             if time_blend.parm("firstframe") is not None:
                 self.assertEqual(time_blend.parm("firstframe").expression(), "$FSTART")
             if time_blend.parm("lastframe") is not None:
@@ -923,7 +927,6 @@ class NodeManagerTopTests(unittest.TestCase):
             })
 
             manager.ensure_part_flow_nodes("coat")
-            manager.set_part_flow_node_enabled("coat", "vellumconstraint_attach", False)
             attach = hou.node(manager.node_config["parts"]["coat"]["vellumconstraint_attach"])
             vellumcloth = hou.node(manager.node_config["parts"]["coat"]["vellumcloth"])
             self.assertTrue(attach.isBypassed())
@@ -931,6 +934,38 @@ class NodeManagerTopTests(unittest.TestCase):
             manager.set_part_flow_node_enabled("coat", "vellumconstraint_attach", True)
             self.assertFalse(attach.isBypassed())
             self.assertEqual(vellumcloth.parm("pingroup").eval(), "")
+        finally:
+            geo.destroy()
+
+    def test_all_part_flow_controls_update_attach_state_and_vlp_mult(self):
+        obj = hou.node("/obj")
+        geo = obj.createNode("geo", "cloth_tool_flow_all_controls_test_geo")
+        try:
+            root = geo.createNode("null", "out_cloth")
+            manager = NodeManager({
+                "cloth_parts_root": root.path(),
+                "parts": {
+                    "coat": {"blast": "", "display_null": "", "blast_group_parm": "group"},
+                    "pants": {"blast": "", "display_null": "", "blast_group_parm": "group"},
+                }
+            })
+            self.assertAlmostEqual(manager.get_global_vlp_trans_mult(), 0.1)
+            manager.ensure_part_flow_nodes("coat")
+            manager.ensure_part_flow_nodes("pants")
+            manager.set_global_vlp_trans_mult(0.45)
+            result = manager.set_all_part_flow_node_enabled(
+                "vellumconstraint_attach",
+                True
+            )
+            self.assertEqual(sorted(result), ["coat", "pants"])
+            for part_name in ("coat", "pants"):
+                part_data = manager.node_config["parts"][part_name]
+                attach = hou.node(part_data["vellumconstraint_attach"])
+                vellumcloth = hou.node(part_data["vellumcloth"])
+                vlp = hou.node(part_data["vlp_trans"])
+                self.assertFalse(attach.isBypassed())
+                self.assertEqual(vellumcloth.parm("pingroup").eval(), "")
+                self.assertAlmostEqual(vlp.parm("mult").eval(), 0.45)
         finally:
             geo.destroy()
 
