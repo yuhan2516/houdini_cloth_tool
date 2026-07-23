@@ -1736,6 +1736,7 @@ class NodeManager(object):
         self._set_node_parm_if_exists(constraint_group, "groupname", constraint_group_name)
         self._set_menu_parm_if_valid(constraint_group, "grouptype", "point")
         self._set_node_parm_if_exists(wrangle, "group", constraint_group_name)
+        self._configure_collision_disable_wrangle(part_name, wrangle)
         self._set_node_parm_if_exists(paint, "attribname1", glue_attribute_name)
 
         self._set_node_parm_if_exists(
@@ -1770,12 +1771,45 @@ class NodeManager(object):
         self._set_menu_parm_if_valid(pin, "constrainttype", "pin" )
         self._set_node_parm_if_exists(pin, "group", primitive_group_name)
         self._set_menu_parm_if_valid(pin, "grouptype", "prims")
-        self._set_node_parm_if_exists(pin, "matchanimation", 1)
+        self._set_node_parm_if_exists(
+            pin,
+            "matchanimation",
+            0 if attach_enabled else 1
+        )
         self._set_menu_parm_if_valid(pin, "pintype", "soft")
         self._set_menu_parm_if_valid(pin, "pinrotation", "none")
         self._set_menu_parm_if_valid(pin, "stretchstiffnessscalemode", "attrib")
         self._set_node_parm_if_exists(pin, "stretchstiffnessattrib", glue_attribute_name)
+        self._apply_flow_node_enabled(part_name, "vellumconstraint_pin", pin)
         self._set_node_parm_if_exists(vellumpack, "doname", 1)
+
+    def _configure_collision_disable_wrangle(self, part_name, wrangle):
+        snippet = (
+            'int discol_external = chi("discol_external");\n'
+            'int discol_self = chi("discol_self");\n'
+            'i@disableexternal = discol_external;\n'
+            'i@disableself = discol_self;'
+        )
+        self._ensure_toggle_parm(wrangle, "discol_external", "Disable External")
+        self._ensure_toggle_parm(wrangle, "discol_self", "Disable Self")
+        self._set_node_parm_if_exists(wrangle, "snippet", snippet)
+        flow = (
+            self.node_config
+            .setdefault("parts", {})
+            .setdefault(part_name, {})
+            .setdefault("flow", {})
+            .setdefault("attribute_wrangle", {})
+        )
+        self._set_node_parm_if_exists(
+            wrangle,
+            "discol_external",
+            int(bool(flow.get("discol_external", 0)))
+        )
+        self._set_node_parm_if_exists(
+            wrangle,
+            "discol_self",
+            int(bool(flow.get("discol_self", 0)))
+        )
 
     def _connect_part_vellum_second_inputs(self, part_name):
         part_data = self.node_config.setdefault("parts", {}).setdefault(part_name, {})
@@ -2050,6 +2084,23 @@ class NodeManager(object):
             return node.parm(parm_name)
         return node.parm(parm_name)
 
+    def _ensure_toggle_parm(self, node, parm_name, label=None):
+        if node is None or hou is None:
+            return None
+        parm = node.parm(parm_name)
+        if parm is not None:
+            return parm
+        try:
+            template = hou.ToggleParmTemplate(
+                parm_name,
+                label or parm_name,
+                default_value=False
+            )
+            node.addSpareParmTuple(template)
+        except Exception:
+            return node.parm(parm_name)
+        return node.parm(parm_name)
+
     def _set_node_parm_expression_if_exists(self, node, parm_name, expression):
         parm = node.parm(parm_name) if node is not None else None
         if parm is None:
@@ -2124,6 +2175,28 @@ class NodeManager(object):
         for part_name in sorted(self.node_config.get("parts", {}) or {}):
             result[part_name] = self.set_part_flow_node_enabled(
                 part_name, key, enabled
+            )
+        return result
+
+    def set_part_wrangle_collision_disable(self, part_name, parm_name, enabled):
+        if parm_name not in ("discol_external", "discol_self"):
+            return False
+        part_data = self.node_config.setdefault("parts", {}).setdefault(part_name, {})
+        flow = part_data.setdefault("flow", {}).setdefault("attribute_wrangle", {})
+        flow[parm_name] = int(bool(enabled))
+        node = self.get_node(part_data.get("attribute_wrangle", ""))
+        if node is not None:
+            self._configure_collision_disable_wrangle(part_name, node)
+            return True
+        return False
+
+    def set_all_part_wrangle_collision_disable(self, parm_name, enabled):
+        result = {}
+        for part_name in sorted(self.node_config.get("parts", {}) or {}):
+            result[part_name] = self.set_part_wrangle_collision_disable(
+                part_name,
+                parm_name,
+                enabled
             )
         return result
 

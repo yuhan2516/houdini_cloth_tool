@@ -602,6 +602,18 @@ class NodeManagerTopTests(unittest.TestCase):
             manager.ensure_part_flow_nodes("coat")
             self.assertEqual(constraint_group.parm("basegroup").eval(), "0 1 2")
             self.assertEqual(attribute_wrangle.parm("group").eval(), "pin_coat")
+            self.assertIn(
+                'i@disableexternal = discol_external;',
+                attribute_wrangle.parm("snippet").eval()
+            )
+            self.assertIn(
+                'i@disableself = discol_self;',
+                attribute_wrangle.parm("snippet").eval()
+            )
+            self.assertIsNotNone(attribute_wrangle.parm("discol_external"))
+            self.assertIsNotNone(attribute_wrangle.parm("discol_self"))
+            self.assertEqual(attribute_wrangle.parm("discol_external").eval(), 0)
+            self.assertEqual(attribute_wrangle.parm("discol_self").eval(), 0)
             self.assertEqual(attribute_paint.parm("attribname1").eval(), "gluecoat")
             flow = manager.ensure_part_flow_nodes("coat")
             vlp_trans = flow["vlp_trans"]
@@ -654,7 +666,7 @@ class NodeManagerTopTests(unittest.TestCase):
             self.assertEqual(vlp_trans.parm("mult").eval(), 3.5)
             self.assertEqual(vellumcloth.parm("constrainttype").evalAsString(), "cloth")
             self.assertEqual(attach.parm("constrainttype").evalAsString(), "attach")
-            self.assertEqual(pin.parm("constrainttype").evalAsString(), "distance")
+            self.assertEqual(pin.parm("constrainttype").evalAsString(), "pin")
             self.assertEqual(vellumcloth.parm("group").eval(), "yifu_coat")
             self.assertEqual(vellumcloth.parm("grouptype").evalAsString(), "prims")
             self.assertEqual(vellumcloth.parm("pingroup").eval(), "pin_coat")
@@ -663,6 +675,8 @@ class NodeManagerTopTests(unittest.TestCase):
             self.assertEqual(pin.parm("group").eval(), "yifu_coat")
             self.assertEqual(pin.parm("grouptype").evalAsString(), "prims")
             self.assertEqual(pin.parm("matchanimation").eval(), 1)
+            if pin.parm("pintype") is not None:
+                self.assertEqual(pin.parm("pintype").evalAsString(), "soft")
             if pin.parm("pinrotation") is not None:
                 self.assertEqual(pin.parm("pinrotation").evalAsString(), "none")
             self.assertEqual(pin.parm("stretchstiffnessscalemode").evalAsString(), "attrib")
@@ -929,11 +943,14 @@ class NodeManagerTopTests(unittest.TestCase):
             manager.ensure_part_flow_nodes("coat")
             attach = hou.node(manager.node_config["parts"]["coat"]["vellumconstraint_attach"])
             vellumcloth = hou.node(manager.node_config["parts"]["coat"]["vellumcloth"])
+            pin = hou.node(manager.node_config["parts"]["coat"]["vellumconstraint_pin"])
             self.assertTrue(attach.isBypassed())
             self.assertEqual(vellumcloth.parm("pingroup").eval(), "pin_coat")
+            self.assertEqual(pin.parm("matchanimation").eval(), 1)
             manager.set_part_flow_node_enabled("coat", "vellumconstraint_attach", True)
             self.assertFalse(attach.isBypassed())
             self.assertEqual(vellumcloth.parm("pingroup").eval(), "")
+            self.assertEqual(pin.parm("matchanimation").eval(), 0)
         finally:
             geo.destroy()
 
@@ -957,15 +974,27 @@ class NodeManagerTopTests(unittest.TestCase):
                 "vellumconstraint_attach",
                 True
             )
+            manager.set_all_part_flow_node_enabled("cloth_cache", False)
+            manager.set_all_part_wrangle_collision_disable("discol_external", True)
+            manager.set_all_part_wrangle_collision_disable("discol_self", True)
+            manager.set_all_part_flow_node_enabled("vellumconstraint_pin", False)
             self.assertEqual(sorted(result), ["coat", "pants"])
             for part_name in ("coat", "pants"):
                 part_data = manager.node_config["parts"][part_name]
                 attach = hou.node(part_data["vellumconstraint_attach"])
                 vellumcloth = hou.node(part_data["vellumcloth"])
                 vlp = hou.node(part_data["vlp_trans"])
+                cloth_cache = hou.node(part_data["cloth_cache"])
+                wrangle = hou.node(part_data["attribute_wrangle"])
                 self.assertFalse(attach.isBypassed())
+                self.assertTrue(cloth_cache.isBypassed())
                 self.assertEqual(vellumcloth.parm("pingroup").eval(), "")
                 self.assertAlmostEqual(vlp.parm("mult").eval(), 0.45)
+                self.assertEqual(wrangle.parm("discol_external").eval(), 1)
+                self.assertEqual(wrangle.parm("discol_self").eval(), 1)
+                pin = hou.node(part_data["vellumconstraint_pin"])
+                self.assertTrue(pin.isBypassed())
+                self.assertEqual(pin.parm("matchanimation").eval(), 0)
         finally:
             geo.destroy()
 

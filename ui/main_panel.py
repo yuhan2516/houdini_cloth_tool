@@ -416,8 +416,9 @@ class NodeFlowMapWidget(QtWidgets.QWidget):
         self.node_status = {}
         self._zones = []
         self._steps = [
-            ("attribute_paint", "1", "Attribute Paint", "paint glue"),
-            ("constraint_group", "2", "Point Constraint Group", "pin source"),
+            ("attribute_wrangle", "1", "Attribute Wrangle", "disable collision"),
+            ("attribute_paint", "2", "Attribute Paint", "paint glue"),
+            ("constraint_group", "3", "Point Constraint Group", "pin source"),
         ]
 
     def set_node_status(self, node_status):
@@ -2092,6 +2093,21 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         controls.addStretch()
         layout.addLayout(controls)
 
+        wrangle_controls = QtWidgets.QHBoxLayout()
+        wrangle_controls.addWidget(QtWidgets.QLabel("Attrib Wrangle"))
+        self.disable_external_chk = QtWidgets.QCheckBox("disableexternal")
+        self.disable_self_chk = QtWidgets.QCheckBox("disableself")
+        wrangle_controls.addWidget(self.disable_external_chk)
+        wrangle_controls.addWidget(self.disable_self_chk)
+        wrangle_controls.addSpacing(16)
+        self.cloth_cache_enabled_chk = QtWidgets.QCheckBox("Enable Cloth Out File Cache")
+        wrangle_controls.addWidget(self.cloth_cache_enabled_chk)
+        wrangle_controls.addSpacing(16)
+        self.pin_match_animation_chk = QtWidgets.QCheckBox("Pin To Animation")
+        wrangle_controls.addWidget(self.pin_match_animation_chk)
+        wrangle_controls.addStretch()
+        layout.addLayout(wrangle_controls)
+
         solver_controls = QtWidgets.QHBoxLayout()
         solver_controls.addWidget(QtWidgets.QLabel("Solver Input"))
         self.solver_input_mode_combo = QtWidgets.QComboBox()
@@ -2470,6 +2486,24 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.vlp_mult_spin.valueChanged.connect(self._on_vlp_mult_changed)
         self.btn_apply_flow_controls_all.clicked.connect(
             self._on_apply_flow_controls_to_all_parts
+        )
+        self.disable_external_chk.toggled.connect(
+            lambda checked: self._on_wrangle_disable_toggle_changed(
+                "discol_external",
+                checked
+            )
+        )
+        self.disable_self_chk.toggled.connect(
+            lambda checked: self._on_wrangle_disable_toggle_changed(
+                "discol_self",
+                checked
+            )
+        )
+        self.cloth_cache_enabled_chk.toggled.connect(
+            self._on_cloth_cache_enabled_toggled
+        )
+        self.pin_match_animation_chk.toggled.connect(
+            self._on_pin_match_animation_toggled
         )
         self.solver_input_mode_combo.currentIndexChanged.connect(
             self._on_solver_input_mode_changed
@@ -3872,6 +3906,10 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         )
         self.attach_constraint_chk.blockSignals(True)
         self.vlp_mult_spin.blockSignals(True)
+        self.disable_external_chk.blockSignals(True)
+        self.disable_self_chk.blockSignals(True)
+        self.cloth_cache_enabled_chk.blockSignals(True)
+        self.pin_match_animation_chk.blockSignals(True)
         self.solver_input_mode_combo.blockSignals(True)
         solver_index = self.solver_input_mode_combo.findData(
             self.node_manager.get_solver_input_mode()
@@ -3882,21 +3920,60 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         if not active_part:
             self.attach_constraint_chk.setChecked(False)
             self.vlp_mult_spin.setValue(0.1)
+            self.disable_external_chk.setChecked(False)
+            self.disable_self_chk.setChecked(False)
+            self.cloth_cache_enabled_chk.setChecked(False)
+            self.pin_match_animation_chk.setChecked(True)
             self.node_flow_status_label.setText("Select a cloth part to control its node flow.")
             self.node_flow_map.set_node_status({})
             self.attach_constraint_chk.blockSignals(False)
             self.vlp_mult_spin.blockSignals(False)
+            self.disable_external_chk.blockSignals(False)
+            self.disable_self_chk.blockSignals(False)
+            self.cloth_cache_enabled_chk.blockSignals(False)
+            self.pin_match_animation_chk.blockSignals(False)
             return
         part_data = self.node_config.get("parts", {}).get(active_part, {})
         self.attach_constraint_chk.setChecked(
             self.node_manager.part_flow_node_enabled(active_part, "vellumconstraint_attach")
         )
         self.vlp_mult_spin.setValue(self.node_manager.get_part_flow_vlp_mult(active_part))
+        wrangle_path = part_data.get("attribute_wrangle", "")
         paint_path = part_data.get("attribute_paint", "")
         vlp_path = part_data.get("vlp_trans", "")
+        cloth_cache_path = part_data.get("cloth_cache", "")
         attach_path = part_data.get("vellumconstraint_attach", "")
         constraint_group_path = part_data.get("constraint_group", "")
+        wrangle_flow = (
+            part_data.get("flow", {})
+            .get("attribute_wrangle", {})
+        )
+        self.disable_external_chk.setChecked(bool(
+            self.node_manager.get_node_parm(
+                wrangle_path,
+                "discol_external",
+                wrangle_flow.get("discol_external", 0)
+            )
+        ))
+        self.disable_self_chk.setChecked(bool(
+            self.node_manager.get_node_parm(
+                wrangle_path,
+                "discol_self",
+                wrangle_flow.get("discol_self", 0)
+            )
+        ))
+        self.cloth_cache_enabled_chk.setChecked(
+            self.node_manager.part_flow_node_enabled(active_part, "cloth_cache")
+        )
+        self.pin_match_animation_chk.setChecked(
+            self.node_manager.part_flow_node_enabled(active_part, "vellumconstraint_pin")
+        )
         self.node_flow_map.set_node_status({
+            "attribute_wrangle": {
+                "available": bool(
+                    wrangle_path and self.node_manager.get_node(wrangle_path) is not None
+                ),
+            },
             "attribute_paint": {
                 "available": bool(paint_path and self.node_manager.get_node(paint_path) is not None),
             },
@@ -3909,6 +3986,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         })
         missing = [
             label for label, path in (
+                ("Attribute Wrangle", wrangle_path),
                 ("Attribute Paint", paint_path),
                 ("Point Constraint Group", constraint_group_path),
             )
@@ -3929,6 +4007,10 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.node_flow_status_label.setText(status)
         self.attach_constraint_chk.blockSignals(False)
         self.vlp_mult_spin.blockSignals(False)
+        self.disable_external_chk.blockSignals(False)
+        self.disable_self_chk.blockSignals(False)
+        self.cloth_cache_enabled_chk.blockSignals(False)
+        self.pin_match_animation_chk.blockSignals(False)
 
     def _refresh_solver_input_part_controls(self):
         if not hasattr(self, "solver_input_parts_label"):
@@ -3958,6 +4040,9 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.solver_input_parts_label.setToolTip(label)
 
     def _on_node_flow_graphic_selected(self, key):
+        if key == "attribute_wrangle":
+            self._on_display_flow_node_key(key)
+            return
         if key == "attribute_paint":
             self._on_open_attribute_paint()
             return
@@ -4017,23 +4102,101 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self._sync_node_config_from_manager()
         self._refresh_node_flow_table()
 
+    def _on_wrangle_disable_toggle_changed(self, parm_name, checked):
+        if not self.data.active_part:
+            return
+        part_data = self.node_config.get("parts", {}).get(self.data.active_part, {})
+        node_path = part_data.get("attribute_wrangle", "")
+        if not node_path or self.node_manager.get_node(node_path) is None:
+            self._log("Build the active node flow before editing Attribute Wrangle toggles.")
+            return
+        self.node_manager.set_part_wrangle_collision_disable(
+            self.data.active_part,
+            parm_name,
+            checked
+        )
+        self._sync_node_config_from_manager()
+        self._log(
+            "Set {} {} to {}.".format(
+                self.data.active_part,
+                parm_name,
+                "On" if checked else "Off"
+            )
+        )
+
+    def _on_cloth_cache_enabled_toggled(self, enabled):
+        if not self.data.active_part:
+            return
+        self.node_manager.set_part_flow_node_enabled(
+            self.data.active_part,
+            "cloth_cache",
+            enabled
+        )
+        self._sync_node_config_from_manager()
+        self._refresh_node_flow_table()
+        self._log("{} Cloth Out File Cache for {}.".format(
+            "Enabled" if enabled else "Disabled",
+            self.data.active_part
+        ))
+
+    def _on_pin_match_animation_toggled(self, enabled):
+        if not self.data.active_part:
+            return
+        self.node_manager.set_part_flow_node_enabled(
+            self.data.active_part,
+            "vellumconstraint_pin",
+            enabled
+        )
+        self._sync_node_config_from_manager()
+        self._refresh_node_flow_table()
+        self._log("{} Pin To Animation for {}.".format(
+            "Enabled" if enabled else "Disabled",
+            self.data.active_part
+        ))
+
     def _on_apply_flow_controls_to_all_parts(self):
         if not self.data.cloth_parts:
             self._log("No cloth parts to update.")
             return
         attach_enabled = self.attach_constraint_chk.isChecked()
         mult_value = self.vlp_mult_spin.value()
+        cloth_cache_enabled = self.cloth_cache_enabled_chk.isChecked()
+        pin_match_animation = self.pin_match_animation_chk.isChecked()
+        discol_external = int(self.disable_external_chk.isChecked())
+        discol_self = int(self.disable_self_chk.isChecked())
         self.node_manager.set_global_vlp_trans_mult(mult_value)
         self.node_manager.set_all_part_flow_node_enabled(
             "vellumconstraint_attach",
             attach_enabled
         )
+        self.node_manager.set_all_part_flow_node_enabled(
+            "cloth_cache",
+            cloth_cache_enabled
+        )
+        self.node_manager.set_all_part_wrangle_collision_disable(
+            "discol_external",
+            discol_external
+        )
+        self.node_manager.set_all_part_wrangle_collision_disable(
+            "discol_self",
+            discol_self
+        )
+        self.node_manager.set_all_part_flow_node_enabled(
+            "vellumconstraint_pin",
+            pin_match_animation
+        )
         self._sync_node_config_from_manager()
         self._refresh_node_flow_table()
         self._log(
-            "Applied flow controls to all parts: VLP mult {mult:g}, Attach {attach}.".format(
+            "Applied flow controls to all parts: VLP mult {mult:g}, Attach {attach}, "
+            "Cloth Cache {cache}, Pin To Animation {pinanim}, "
+            "disableexternal {external}, disableself {selfcol}.".format(
                 mult=mult_value,
-                attach="On" if attach_enabled else "Off"
+                attach="On" if attach_enabled else "Off",
+                cache="On" if cloth_cache_enabled else "Off",
+                pinanim="On" if pin_match_animation else "Off",
+                external="On" if discol_external else "Off",
+                selfcol="On" if discol_self else "Off"
             )
         )
 
