@@ -50,6 +50,30 @@ class NodeManagerTopTests(unittest.TestCase):
 
         self.assertEqual(manager.infer_scene_role_name(), "current_role")
 
+    def test_role_inference_ignores_generated_node_paths(self):
+        manager = NodeManager({
+            "scene_role_name": "stale_role",
+            "alembic_node": "/obj/HanMing/full_abc",
+            "cloth_parts_root": "/obj/HanMing_cloth/cloth_out",
+            "hair_root": "/obj/HanMing_hair/hair_out",
+            "hair": {
+                "groups": {
+                    "old_hair": {
+                        "blast": "/obj/xuezu_hair/blast_old_hair",
+                        "null": "/obj/xuezu_hair/null_old_hair",
+                    }
+                }
+            },
+            "parts": {
+                "old_part": {
+                    "display_null": "/obj/xuezu_cloth/null_old_part",
+                    "vlp_warp": "/obj/xuezu_cloth/vlp_warp_old_part",
+                }
+            }
+        })
+
+        self.assertEqual(manager.infer_scene_role_name(), "HanMing")
+
     def test_role_inference_ignores_global_role_info_null(self):
         manager = NodeManager({
             "role_info_node": "/obj/null1",
@@ -57,7 +81,7 @@ class NodeManagerTopTests(unittest.TestCase):
 
         self.assertEqual(manager.infer_scene_role_name(), "xuezu")
 
-    def test_current_scene_role_prefers_role_info_parameter(self):
+    def test_current_scene_role_prefers_explicit_config_over_role_info_parameter(self):
         obj = hou.node("/obj")
         existing = obj.node("null1")
         if existing is not None:
@@ -70,6 +94,27 @@ class NodeManagerTopTests(unittest.TestCase):
                 "alembic_node": "/obj/path_role/full_abc",
             })
             manager.sync_scene_role_info_node("parm_role")
+            manager.node_config["scene_role_name"] = "config_role"
+
+            self.assertEqual(manager.current_scene_role_name(), "config_role")
+        finally:
+            role_info = obj.node("null1")
+            if role_info is not None:
+                role_info.destroy()
+
+    def test_current_scene_role_uses_role_info_when_config_is_missing(self):
+        obj = hou.node("/obj")
+        existing = obj.node("null1")
+        if existing is not None:
+            existing.destroy()
+        try:
+            role_info = obj.createNode("null", "null1")
+            manager = NodeManager({
+                "role_info_node": role_info.path(),
+                "alembic_node": "/obj/path_role/full_abc",
+            })
+            manager.sync_scene_role_info_node("parm_role")
+            manager.node_config.pop("scene_role_name", None)
 
             self.assertEqual(manager.current_scene_role_name(), "parm_role")
         finally:
@@ -131,6 +176,57 @@ class NodeManagerTopTests(unittest.TestCase):
             self.assertIn("cloth_parts_root", located["updated"])
         finally:
             geo.destroy()
+
+    def test_adopt_existing_scene_binds_old_roots_without_creating_target_roots(self):
+        obj = hou.node("/obj")
+        old_role = "cloth_tool_adopt_old"
+        new_role = "cloth_tool_adopt_new"
+        self._destroy_role_roots(old_role, new_role)
+        main = obj.createNode("geo", old_role)
+        cloth = obj.createNode("geo", old_role + "_cloth")
+        hair = obj.createNode("geo", old_role + "_hair")
+        try:
+            main.createNode("null", "full_abc")
+            main.createNode("null", "col")
+            main.createNode("null", "yifu")
+            main.createNode("null", "warp")
+            cloth.createNode("null", "cloth_out")
+            cloth.createNode("null", "centriod_out")
+            cloth.createNode("null", "vellum_out")
+            cloth.createNode("null", "warp_out")
+            cloth.createNode("topnet", "topnet1")
+            hair.createNode("null", "hair_out")
+            hair.createNode("null", "sim_out_hair")
+            hair.createNode("topnet", "topnet1")
+            manager = NodeManager({
+                "scene_role_name": new_role,
+                "hair": {
+                    "groups": {
+                        "stale": {
+                            "null": "/obj/xuezu_hair/null_stale"
+                        }
+                    }
+                }
+            })
+
+            result = manager.adopt_existing_scene(target_role_name=new_role)
+
+            self.assertEqual(result["source_role"], old_role)
+            self.assertEqual(result["target_role"], new_role)
+            self.assertEqual(manager.node_config["scene_role_name"], new_role)
+            self.assertEqual(
+                manager.node_config["cloth_parts_root"],
+                "/obj/{}_cloth/cloth_out".format(old_role)
+            )
+            self.assertEqual(
+                manager.node_config["hair"]["sim_out"],
+                "/obj/{}_hair/sim_out_hair".format(old_role)
+            )
+            self.assertIsNone(hou.node("/obj/{}".format(new_role)))
+            self.assertIn("cloth_parts_root", manager._node_roles(cloth.node("cloth_out")))
+            self.assertIn("hair_sim_out", manager._node_roles(hair.node("sim_out_hair")))
+        finally:
+            self._destroy_role_roots(old_role, new_role)
 
     def test_role_template_renames_roots_and_rewrites_managed_paths(self):
         obj = hou.node("/obj")
@@ -856,27 +952,78 @@ class NodeManagerTopTests(unittest.TestCase):
             blast = hou.node(bangs["blast"])
             group_node = hou.node(bangs["group"])
             null_node = hou.node(bangs["null"])
+            wrangle = hou.node(bangs["attribute_wrangle"])
+            vellum_hair = hou.node(bangs["vellum_hair"])
+            vellum_pin = hou.node(bangs["vellum_pin"])
+            vellumpack = hou.node(bangs["vellumpack"])
             merge_node = hou.node(result["merge"])
+            disabled_merge = hou.node(result["disabled_merge"])
             self.assertIsNotNone(blast)
             self.assertIsNotNone(group_node)
             self.assertIsNotNone(null_node)
+            self.assertIsNotNone(wrangle)
+            self.assertIsNotNone(vellum_hair)
+            self.assertIsNotNone(vellum_pin)
+            self.assertIsNotNone(vellumpack)
             self.assertIsNotNone(merge_node)
+            self.assertIsNotNone(disabled_merge)
             self.assertEqual(blast.name(), "blast_bangs")
             self.assertEqual(group_node.name(), "grp_bangs")
             self.assertEqual(null_node.name(), "null_bangs")
+            self.assertEqual(wrangle.name(), "attribwrangle_bangs")
+            self.assertEqual(vellum_hair.name(), "vellum_hair_bangs")
+            self.assertEqual(vellum_pin.name(), "vellum_pin_bangs")
+            self.assertEqual(vellumpack.name(), "vellumpack_bangs")
             self.assertEqual(merge_node.name(), "merge_hair")
+            self.assertEqual(disabled_merge.name(), "merge_hair_disabled")
             self.assertEqual(blast.input(0).name(), "hair_out")
             self.assertEqual(group_node.input(0), blast)
             self.assertEqual(null_node.input(0), group_node)
+            self.assertEqual(wrangle.input(0), null_node)
+            self.assertEqual(vellum_hair.input(0), wrangle)
+            self.assertEqual(vellum_pin.input(0), vellum_hair)
+            self.assertEqual(vellum_pin.input(1), vellum_hair)
+            self.assertEqual(vellumpack.input(0), vellum_pin)
+            self.assertEqual(vellumpack.input(1), vellum_pin)
             self.assertEqual(
                 [input_node.name() for input_node in merge_node.inputs()],
-                ["null_back", "null_bangs"]
+                ["vellumpack_back", "vellumpack_bangs"]
             )
             self.assertEqual(manager.node_config["hair"]["merge"], merge_node.path())
             self.assertEqual(blast.parm("group").eval(), "@path=/hair_grp/bangs*")
             self.assertEqual(bangs["group_pattern"], "@path=/hair_grp/bangs*")
             self.assertEqual(blast.parm("negate").eval(), 1)
             self.assertEqual(group_node.parm("groupname").eval(), "bangs")
+            self.assertTrue(blast.parm("group").eval().strip())
+            self.assertIsNotNone(wrangle.parmTuple("ramp_curveu"))
+            self.assertIsNotNone(wrangle.parmTuple("ramp_vblend"))
+            self.assertIn('f@glue = chramp("ramp_curveu",@curveu);', wrangle.parm("snippet").eval())
+            self.assertIn('f@vblend = chramp("ramp_vblend",@curveu);', wrangle.parm("snippet").eval())
+            self.assertIn('@disableexternal =@glue;', wrangle.parm("snippet").eval())
+            self.assertEqual(vellum_hair.parm("constrainttype").evalAsString(), "hair")
+            self.assertEqual(vellum_hair.parm("domass").evalAsString(), "calcvarying")
+            self.assertAlmostEqual(vellum_hair.parm("density").eval(), 0.000003)
+            self.assertEqual(vellum_hair.parm("dothickness").evalAsString(), "on")
+            self.assertAlmostEqual(vellum_hair.parm("thickness").eval(), 0.0003)
+            self.assertEqual(vellum_hair.parm("pingroup").eval(), "roots")
+            self.assertEqual(vellum_hair.parm("matchanimation").eval(), 1)
+            self.assertEqual(vellum_hair.parm("stretchstiffness").eval(), 1)
+            self.assertEqual(vellum_hair.parm("stretchstiffnessexp").evalAsString(), "3")
+            self.assertEqual(vellum_hair.parm("bendstiffness").eval(), 5)
+            self.assertEqual(vellum_hair.parm("bendstiffnessexp").evalAsString(), "-7")
+            self.assertAlmostEqual(vellum_hair.parm("benddampingratio").eval(), 0.03)
+            self.assertEqual(vellum_pin.parm("constrainttype").evalAsString(), "pin")
+            self.assertEqual(vellum_pin.parm("pintype").evalAsString(), "soft")
+            self.assertEqual(vellum_pin.parm("pinrotation").evalAsString(), "none")
+            self.assertEqual(vellum_pin.parm("matchanimation").eval(), 1)
+            self.assertEqual(vellum_pin.parm("stretchstiffness").eval(), 5)
+            self.assertEqual(vellum_pin.parm("stretchstiffnessexp").evalAsString(), "-3")
+            self.assertEqual(vellum_pin.parm("stretchstiffnessscalemode").evalAsString(), "attrib")
+            self.assertEqual(vellum_pin.parm("stretchstiffnessattrib").eval(), "glue")
+            self.assertEqual(vellumpack.parm("doname").eval(), 1)
+            wrangle.parm("ramp_curveu2value").set(0.25)
+            manager.build_hair_groups()
+            self.assertAlmostEqual(wrangle.parm("ramp_curveu2value").eval(), 0.25)
 
             manager.parse_hair_curve_groups = lambda *args, **kwargs: grandparent_groups
             grandparent_result = manager.build_hair_groups(group_level="grandparent")
@@ -884,6 +1031,284 @@ class NodeManagerTopTests(unittest.TestCase):
             self.assertEqual(front["group_pattern"], "@path=/hair_grp/front*")
         finally:
             geo.destroy()
+
+    def test_stale_template_hair_groups_are_not_used_for_scene_flow(self):
+        obj = hou.node("/obj")
+        geo = obj.createNode("geo", "hair_tool_stale_template_test_geo")
+        try:
+            root = geo.createNode("null", "hair_out")
+            manager = NodeManager({
+                "hair_root": root.path(),
+                "hair": {
+                    "groups": {
+                        "HanMing_01_Hair_01_follicle": {
+                            "null": "/obj/missing/null_HanMing_01_Hair_01_follicle",
+                            "vellumpack": "/obj/missing/vellumpack_HanMing_01_Hair_01_follicle",
+                        }
+                    }
+                }
+            })
+            self.assertEqual(manager.hair_group_names(), [])
+            result = manager.ensure_hair_flow_nodes()
+            self.assertEqual(result, {})
+            self.assertIsNone(geo.node("attribwrangle_HanMing_01_Hair_01_follicle"))
+        finally:
+            geo.destroy()
+
+    def test_hair_group_pattern_never_returns_empty_group(self):
+        manager = NodeManager({})
+        self.assertEqual(manager._hair_group_pattern("", []), "@path=/hair*")
+        self.assertEqual(manager._hair_group_pattern("bangs", []), "@path=/bangs*")
+        self.assertEqual(
+            manager._hair_group_pattern("bangs", ["", "/hair_grp/bangs/curve_01"]),
+            "@path=/hair_grp/bangs*"
+        )
+
+    def test_hair_scene_sync_preserves_disabled_solver_without_solver_nodes(self):
+        obj = hou.node("/obj")
+        geo = obj.createNode("geo", "hair_tool_disabled_sync_test_geo")
+        try:
+            root = geo.createNode("null", "hair_out")
+            null_node = geo.createNode("null", "null_bangs")
+            null_node.setInput(0, root)
+            manager = NodeManager({
+                "hair_root": root.path(),
+                "hair": {
+                    "groups": {
+                        "bangs": {
+                            "name": "bangs",
+                            "null": null_node.path(),
+                            "flow": {"solve_enabled": False}
+                        }
+                    }
+                }
+            })
+            manager.sync_existing_hair_groups_from_scene()
+            self.assertFalse(
+                manager.node_config["hair"]["groups"]["bangs"]["flow"]["solve_enabled"]
+            )
+            manager.ensure_hair_flow_nodes()
+            merge = hou.node(manager.node_config["hair"]["merge"])
+            disabled_merge = hou.node(manager.node_config["hair"]["disabled_merge"])
+            self.assertEqual([node.name() for node in merge.inputs()], [])
+            self.assertEqual([node.name() for node in disabled_merge.inputs()], ["attribwrangle_bangs"])
+        finally:
+            geo.destroy()
+
+    def test_hair_group_can_disable_solver_nodes_and_preserve_ramp(self):
+        obj = hou.node("/obj")
+        geo = obj.createNode("geo", "hair_tool_solver_disabled_test_geo")
+        try:
+            manager = NodeManager({
+                "hair_root": geo.path() + "/hair_out",
+            })
+            groups = {
+                "bangs": ["/hair_grp/bangs/curve_01"],
+                "back": ["/hair_grp/back/curve_01"],
+            }
+            manager.parse_hair_curve_groups = lambda *args, **kwargs: groups
+            manager.node_config.setdefault("hair", {}).setdefault("groups", {}).setdefault(
+                "bangs", {}
+            ).setdefault("flow", {})["solve_enabled"] = False
+            result = manager.build_hair_groups()
+            bangs = result["groups"]["bangs"]
+            back = result["groups"]["back"]
+            self.assertIsNotNone(hou.node(bangs["attribute_wrangle"]))
+            self.assertNotIn("vellum_hair", bangs)
+            self.assertIsNotNone(hou.node(back["vellumpack"]))
+            merge_node = hou.node(result["merge"])
+            disabled_merge = hou.node(result["disabled_merge"])
+            self.assertEqual(
+                [node.name() for node in merge_node.inputs()],
+                ["vellumpack_back"]
+            )
+            self.assertEqual(
+                [node.name() for node in disabled_merge.inputs()],
+                ["attribwrangle_bangs"]
+            )
+            wrangle = hou.node(bangs["attribute_wrangle"])
+            wrangle.parm("ramp_curveu1value").set(0.75)
+            manager.sync_existing_hair_groups_from_scene()
+            flow = manager.node_config["hair"]["groups"]["bangs"]["flow"]
+            self.assertNotIn("attribute_wrangle", flow)
+            self.assertAlmostEqual(wrangle.parm("ramp_curveu1value").eval(), 0.75)
+        finally:
+            geo.destroy()
+
+    def test_hair_abc_export_nodes_split_through_rescale_and_abc_out(self):
+        obj = hou.node("/obj")
+        hair_geo = obj.createNode("geo", "HairAbcRole_hair")
+        rescale = obj.createNode("geo", "hair_abc_rescale_test")
+        abc_out = obj.createNode("geo", "HairAbcRole_abc_out")
+        try:
+            sim_out = hair_geo.createNode("null", "sim_out_hair")
+            null_bangs = hair_geo.createNode("null", "null_bangs")
+            null_back = hair_geo.createNode("null", "null_back")
+            manager = NodeManager({
+                "scene_role_name": "HairAbcRole",
+                "hair": {
+                    "sim_out": sim_out.path(),
+                    "rescale_object": rescale.path(),
+                    "abc_out_object": abc_out.path(),
+                    "abc_output_dir": "$HIP/hair_export",
+                    "groups": {
+                        "bangs": {
+                            "name": "bangs",
+                            "null": null_bangs.path(),
+                            "group_pattern": "@path=/hair_grp/bangs*",
+                        },
+                        "back": {
+                            "name": "back",
+                            "null": null_back.path(),
+                            "group_pattern": "@path=/hair_grp/back*",
+                        },
+                    }
+                }
+            })
+
+            result = manager.ensure_hair_abc_export_nodes(
+                mode="split",
+                options={
+                    "output_dir": "$HIP/hair_export",
+                    "frame_start": 12,
+                    "frame_end": 34,
+                    "frame_step": 2,
+                }
+            )
+
+            self.assertEqual(set(result["exports"]), set(("bangs", "back")))
+            bangs = result["exports"]["bangs"]
+            export_null = hou.node(bangs["source"])
+            export_clean = export_null.input(0)
+            export_blast = export_clean.input(0)
+            rescale_null = hou.node(bangs["rescale_null"])
+            rescale_om = rescale_null.input(0)
+            abc_om = hou.node(bangs["abc_object_merge"])
+            abc_null = hou.node(bangs["abc_null"])
+            rop = hou.node(bangs["rop_alembic"])
+
+            self.assertEqual(export_blast.parm("group").eval(), "@path=/hair_grp/bangs*")
+            self.assertEqual(export_blast.parm("negate").eval(), 1)
+            self.assertEqual(export_clean.type().name().split("::", 1)[0], "clean")
+            self.assertEqual(export_clean.parm("dodelgroups").eval(), 1)
+            self.assertEqual(export_clean.parm("delgroups").eval(), "*")
+            self.assertEqual(export_clean.parm("deldegengeo").eval(), 0)
+            self.assertEqual(export_clean.parm("deleteoverlap").eval(), 0)
+            self.assertEqual(export_clean.parm("delunusedpts").eval(), 0)
+            self.assertEqual(export_clean.parm("delnans").eval(), 0)
+            self.assertEqual(rescale_om.parm("objpath1").eval(), export_null.path())
+            self.assertEqual(rescale_om.parm("xformtype").evalAsString(), "object")
+            self.assertEqual(abc_om.parm("objpath1").eval(), rescale_null.path())
+            self.assertEqual(abc_om.parm("xformtype").evalAsString(), "object")
+            self.assertEqual(abc_null.input(0), abc_om)
+            self.assertEqual(rop.input(0), abc_null)
+            self.assertEqual(rop.parm("filename").unexpandedString(), "$HIP/hair_export/bangs.abc")
+            self.assertEqual(rop.parm("f1").eval(), 12)
+            self.assertEqual(rop.parm("f2").eval(), 34)
+            self.assertEqual(rop.parm("f3").eval(), 2)
+        finally:
+            hair_geo.destroy()
+            rescale.destroy()
+            abc_out.destroy()
+
+    def test_hair_abc_top_fetches_use_write_files_and_single_task(self):
+        obj = hou.node("/obj")
+        hair_geo = obj.createNode("geo", "HairTopRole_hair")
+        rescale = obj.createNode("geo", "hair_abc_top_rescale_test")
+        abc_out = obj.createNode("geo", "HairTopRole_abc_out")
+        try:
+            sim_out = hair_geo.createNode("null", "sim_out_hair")
+            null_bangs = hair_geo.createNode("null", "null_bangs")
+            topnet = hair_geo.createNode("topnet", "topnet1")
+            manager = NodeManager({
+                "scene_role_name": "HairTopRole",
+                "hair": {
+                    "sim_out": sim_out.path(),
+                    "rescale_object": rescale.path(),
+                    "abc_out_object": abc_out.path(),
+                    "top_network": topnet.path(),
+                    "groups": {
+                        "bangs": {
+                            "name": "bangs",
+                            "null": null_bangs.path(),
+                            "group_pattern": "@path=/hair_grp/bangs*",
+                        }
+                    }
+                }
+            })
+
+            result = manager.ensure_hair_abc_top_nodes(
+                mode="split",
+                options={
+                    "output_dir": "$HIP/hair_export",
+                    "frame_start": 100,
+                    "frame_end": 120,
+                    "frame_step": 1,
+                }
+            )
+
+            fetch = hou.node(result["fetches"]["bangs"])
+            rop = hou.node(result["exports"]["bangs"]["rop_alembic"])
+            self.assertEqual(fetch.parm("roppath").eval(), rop.path())
+            self.assertEqual(fetch.parm("pdg_cachemode").eval(), 2)
+            self.assertEqual(fetch.parm("singletask").eval(), 1)
+            self.assertEqual(fetch.parm("pdg_cooktype").eval(), 1)
+            self.assertEqual(fetch.parm("range1").eval(), 100)
+            self.assertEqual(fetch.parm("range2").eval(), 120)
+            self.assertEqual(fetch.parm("range3").eval(), 1)
+        finally:
+            hair_geo.destroy()
+            rescale.destroy()
+            abc_out.destroy()
+
+    def test_hair_abc_export_uses_explicit_role_when_role_info_is_stale(self):
+        obj = hou.node("/obj")
+        existing_role_info = obj.node("null1")
+        if existing_role_info is not None:
+            existing_role_info.destroy()
+        hair_geo = obj.createNode("geo", "FreshRole_hair")
+        rescale = obj.createNode("geo", "hair_abc_stale_role_rescale_test")
+        abc_out = obj.createNode("geo", "FreshRole_abc_out")
+        try:
+            role_info = obj.createNode("null", "null1")
+            manager = NodeManager({
+                "scene_role_name": "OldRole",
+                "role_info_node": role_info.path(),
+            })
+            manager.sync_scene_role_info_node("OldRole")
+            manager.node_config.update({
+                "scene_role_name": "FreshRole",
+                "role_info_node": role_info.path(),
+                "hair": {
+                    "sim_out": hair_geo.createNode("null", "sim_out_hair").path(),
+                    "rescale_object": rescale.path(),
+                    "abc_out_object": abc_out.path(),
+                }
+            })
+
+            result = manager.ensure_hair_abc_export_nodes(
+                mode="direct",
+                options={"output_dir": "$HIP/hair_export"}
+            )
+
+            self.assertEqual(
+                result["exports"]["hair"]["filename"],
+                "$HIP/hair_export/hair.abc"
+            )
+            source = hou.node(result["exports"]["hair"]["source"])
+            clean = source.input(0)
+            self.assertEqual(source.name(), "export_hair")
+            self.assertEqual(clean.type().name().split("::", 1)[0], "clean")
+            self.assertEqual(clean.input(0).name(), "sim_out_hair")
+            self.assertIsNone(hair_geo.node("blast_export_hair"))
+            self.assertEqual(manager.current_scene_role_name(), "FreshRole")
+        finally:
+            role_info = obj.node("null1")
+            if role_info is not None:
+                role_info.destroy()
+            hair_geo.destroy()
+            rescale.destroy()
+            abc_out.destroy()
 
     def test_part_nodes_rename_and_delete_with_network_box(self):
         obj = hou.node("/obj")
@@ -998,6 +1423,60 @@ class NodeManagerTopTests(unittest.TestCase):
         finally:
             geo.destroy()
 
+    def test_scene_sync_imports_existing_node_flow_state(self):
+        obj = hou.node("/obj")
+        geo = obj.createNode("geo", "cloth_tool_flow_reverse_sync_test_geo")
+        try:
+            root = geo.createNode("null", "out_cloth")
+            manager = NodeManager({
+                "cloth_parts_root": root.path(),
+                "parts": {
+                    "coat": {"blast": "", "display_null": "", "blast_group_parm": "group"},
+                }
+            })
+            manager.ensure_part_flow_nodes("coat")
+            part_data = manager.node_config["parts"]["coat"]
+            attach = hou.node(part_data["vellumconstraint_attach"])
+            cloth_cache = hou.node(part_data["cloth_cache"])
+            pin = hou.node(part_data["vellumconstraint_pin"])
+            wrangle = hou.node(part_data["attribute_wrangle"])
+            vlp = hou.node(part_data["vlp_trans"])
+
+            attach.bypass(False)
+            cloth_cache.bypass(True)
+            pin.bypass(True)
+            wrangle.parm("discol_external").set(1)
+            wrangle.parm("discol_self").set(1)
+            vlp.parm("mult").set(0.73)
+
+            restored = NodeManager({
+                "cloth_parts_root": root.path(),
+                "parts": {
+                    "coat": {
+                        "blast": part_data["blast"],
+                        "display_null": part_data["display_null"],
+                        "blast_group_parm": "group",
+                    },
+                },
+            })
+            restored.sync_existing_part_nodes_from_scene(
+                allowed_parts=["coat"],
+                import_unknown=False
+            )
+            restored_part = restored.node_config["parts"]["coat"]
+            flow = restored_part["flow"]
+            self.assertTrue(flow["vellumconstraint_attach"]["enabled"])
+            self.assertFalse(flow["cloth_cache"]["enabled"])
+            self.assertFalse(flow["vellumconstraint_pin"]["enabled"])
+            self.assertEqual(flow["attribute_wrangle"]["discol_external"], 1)
+            self.assertEqual(flow["attribute_wrangle"]["discol_self"], 1)
+            self.assertAlmostEqual(
+                restored.node_config["flow"]["vlp_trans"]["mult"],
+                0.73
+            )
+        finally:
+            geo.destroy()
+
     def test_pointdeform_is_created_for_matching_output_part(self):
         obj = hou.node("/obj")
         geo = obj.createNode("geo", "cloth_tool_pointdeform_test_geo")
@@ -1045,6 +1524,61 @@ class NodeManagerTopTests(unittest.TestCase):
             self.assertEqual(dynamic_blast.parm("negate").eval(), 1)
             self.assertEqual(vlp_warp.input(0), output_blast)
             self.assertEqual(vlp_warp.input(1), dynamic_blast)
+        finally:
+            geo.destroy()
+
+    def test_multiple_pointdeform_pairs_are_laid_out_without_overlap(self):
+        obj = hou.node("/obj")
+        geo = obj.createNode("geo", "cloth_tool_pointdeform_layout_test_geo")
+        try:
+            cloth_root = geo.createNode("null", "out_cloth")
+            output_root = geo.createNode("null", "out_output")
+            vellum_out = geo.createNode("null", "vellum_out")
+            manager = NodeManager({
+                "cloth_parts_root": cloth_root.path(),
+                "warp_output_source": output_root.path(),
+                "warp_dynamic_source": vellum_out.path(),
+                "abc_groups": {
+                    "output": {"display": output_root.path()}
+                },
+                "parts": {
+                    "coat": {
+                        "blast": "",
+                        "display_null": "",
+                        "blast_group_parm": "group"
+                    }
+                }
+            })
+
+            result = manager.ensure_part_pointdeform(
+                "coat",
+                ["/char/coat_01_low", "/char/coat_02_low"],
+                ["/render/output_coat_01", "/render/output_coat_02"]
+            )
+            self.assertTrue(result["created"])
+            self.assertEqual(len(result["pairs"]), 2)
+            first = result["pairs"][0]
+            second = result["pairs"][1]
+            first_nodes = [
+                hou.node(first["output_blast"]),
+                hou.node(first["dynamic_blast"]),
+                hou.node(first["vlp_warp"]),
+            ]
+            second_nodes = [
+                hou.node(second["output_blast"]),
+                hou.node(second["dynamic_blast"]),
+                hou.node(second["vlp_warp"]),
+            ]
+            first_x = [node.position().x() for node in first_nodes]
+            second_x = [node.position().x() for node in second_nodes]
+            self.assertEqual(first_x[0], first_x[1])
+            self.assertEqual(first_x[1], first_x[2])
+            self.assertEqual(second_x[0], second_x[1])
+            self.assertEqual(second_x[1], second_x[2])
+            self.assertNotEqual(first_x[0], second_x[0])
+            self.assertLess(first_nodes[0].position().y(), output_root.position().y())
+            self.assertLess(first_nodes[1].position().y(), first_nodes[0].position().y())
+            self.assertLess(first_nodes[2].position().y(), first_nodes[1].position().y())
         finally:
             geo.destroy()
 
@@ -1666,6 +2200,7 @@ class NodeManagerTopTests(unittest.TestCase):
         try:
             solver = geo.createNode("null", "vellum_solver")
             vellum = geo.createNode("xform", "vellum_cloth")
+            part_cloth_cache = geo.createNode("filecache", "coat_clothout")
             role_info = obj.createNode("null", "null1")
             versions = WedgeManager().generate_versions(
                 {"bend": 10.0},
@@ -1678,7 +2213,8 @@ class NodeManagerTopTests(unittest.TestCase):
                 "solver_node": solver.path(),
                 "parts": {
                     "coat": {
-                        "vellumcloth": vellum.path()
+                        "vellumcloth": vellum.path(),
+                        "cloth_cache": part_cloth_cache.path()
                     }
                 }
             })
@@ -1696,6 +2232,14 @@ class NodeManagerTopTests(unittest.TestCase):
             preview_rop = hou.node(nodes["preview_rop"])
             role_expr = '`chs("{}/role_name")`_'.format(role_info.path())
             self.assertEqual(role_info.parm("role_name").eval(), "hero_role")
+            self.assertEqual(
+                part_cloth_cache.parm("file").unexpandedString(),
+                "$HIP/cloth_cache/{}coat_clothout.$F4.bgeo.sc".format(role_expr)
+            )
+            self.assertEqual(
+                part_cloth_cache.parm("basename").unexpandedString(),
+                "{}coat_clothout.$F4".format(role_expr)
+            )
             self.assertEqual(
                 file_cache.parm("file").unexpandedString(),
                 "$HIP/cloth_versions/{}coat_`if(haspdgattrib(\"cloth_version\"), pdgattrib(\"cloth_version\", 0), 1)`.$F4.bgeo.sc".format(role_expr)

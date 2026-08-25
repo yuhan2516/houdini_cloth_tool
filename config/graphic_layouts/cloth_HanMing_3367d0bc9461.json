@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "zones": [
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_coat",
+      "image_aspect_ratio": 0.8022988505747126,
+      "image_path": "assets/cloth_graphics/part_coat_1785489499999.png",
+      "label": "coat",
+      "part": "coat",
+      "rect": [
+        0.06760000000000002,
+        0.13828366762177652,
+        0.25146666666666667,
+        0.313432664756447
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_huyao",
+      "image_aspect_ratio": 1.1091954022988506,
+      "image_path": "assets/cloth_graphics/part_huyao_1785489505745.png",
+      "label": "huyao",
+      "part": "huyao",
+      "rect": [
+        0.3742666666666667,
+        0.18164455958549222,
+        0.25146666666666667,
+        0.22671088082901555
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_pants",
+      "image_aspect_ratio": 0.3380281690140845,
+      "image_path": "assets/cloth_graphics/part_pants_1785489510304.png",
+      "label": "pants",
+      "part": "pants",
+      "rect": [
+        0.7470723004694837,
+        0.11870000000000001,
+        0.11918873239436618,
+        0.35259999999999997
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_piaodai",
+      "image_aspect_ratio": 0.29411764705882354,
+      "image_path": "assets/cloth_graphics/part_piaodai_1785489515205.png",
+      "label": "piaodai",
+      "part": "piaodai",
+      "rect": [
+        0.14148039215686276,
+        0.5487,
+        0.10370588235294118,
+        0.35259999999999997
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_pifeng",
+      "image_aspect_ratio": 0.6425531914893617,
+      "image_path": "assets/cloth_graphics/part_pifeng_1785489520541.png",
+      "label": "pifeng",
+      "part": "pifeng",
+      "rect": [
+        0.38671787234042554,
+        0.5487,
+        0.22656425531914892,
+        0.35259999999999997
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_qunzi",
+      "image_aspect_ratio": 0.5991902834008097,
+      "image_path": "assets/cloth_graphics/part_qunzi_1785489525376.png",
+      "label": "qunzi",
+      "part": "qunzi",
+      "rect": [
+        0.7010294197031041,
+        0.5487,
+        0.2112744939271255,
+        0.35259999999999997
+      ],
+      "shape": "image"
+    }
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "role": "C0015MKBL",
+  "version": 1,
+  "zones": [
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_coat",
+      "image_aspect_ratio": 0.6933614330874605,
+      "image_path": "assets/cloth_graphics/C0015MKBL_part_coat_1787373219033.png",
+      "label": "coat",
+      "part": "coat",
+      "rect": [
+        0.11184025289778715,
+        0.1058,
+        0.16298616087109238,
+        0.23506666666666667
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_jian",
+      "image_aspect_ratio": 2.0738916256157633,
+      "image_path": "assets/cloth_graphics/C0015MKBL_part_jian_1787373223377.png",
+      "label": "jian",
+      "part": "jian",
+      "rect": [
+        0.3742666666666667,
+        0.1627065716547902,
+        0.25146666666666667,
+        0.12125352335708632
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_kuzi",
+      "image_aspect_ratio": 0.7666666666666667,
+      "image_path": "assets/cloth_graphics/C0015MKBL_part_kuzi_1787373228337.png",
+      "label": "kuzi",
+      "part": "kuzi",
+      "rect": [
+        0.7165577777777778,
+        0.10580000000000002,
+        0.18021777777777778,
+        0.23506666666666665
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_pants",
+      "image_aspect_ratio": 1.2468152866242037,
+      "image_path": "assets/cloth_graphics/C0015MKBL_part_pants_1787373232827.png",
+      "label": "pants",
+      "part": "pants",
+      "rect": [
+        0.06760000000000002,
+        0.40915640698169436,
+        0.25146666666666667,
+        0.20168718603661134
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_piaodai",
+      "image_aspect_ratio": 0.690625,
+      "image_path": "assets/cloth_graphics/C0015MKBL_part_piaodai_1787373237100.png",
+      "label": "piaodai",
+      "part": "piaodai",
+      "rect": [
+        0.4188285416666667,
+        0.39246666666666674,
+        0.16234291666666667,
+        0.23506666666666665
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_xiuzi",
+      "image_aspect_ratio": 1.2257100149476832,
+      "image_path": "assets/cloth_graphics/C0015MKBL_part_xiuzi_1787373241309.png",
+      "label": "xiuzi",
+      "part": "xiuzi",
+      "rect": [
+        0.6809333333333334,
+        0.40742000000000006,
+        0.25146666666666667,
+        0.20515999999999998
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_yumao",
+      "image_aspect_ratio": 0.8818713450292398,
+      "image_path": "assets/cloth_graphics/C0015MKBL_part_yumao_1787373245356.png",
+      "label": "yumao",
+      "part": "yumao",
+      "rect": [
+        0.0896840545808967,
+        0.6791333333333334,
+        0.2072985575048733,
+        0.23506666666666667
+      ],
+      "shape": "image"
+    }
+  ]
+}

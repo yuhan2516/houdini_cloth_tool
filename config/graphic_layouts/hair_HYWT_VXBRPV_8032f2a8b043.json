@@ -1,0 +1,325 @@
+{
+  "version": 1,
+  "zones": [
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_fahuan_outputCurves_GRP",
+      "image_aspect_ratio": 0.9772727272727273,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_fahuan_outputCurves_GRP_1785386470081.png",
+      "label": "HA_maofa_fahuan_outputCurves_GRP",
+      "part": "HA_maofa_fahuan_outputCurves_GRP",
+      "rect": [
+        0.05380000000000001,
+        0.10167131782945736,
+        0.12573333333333334,
+        0.12865736434108527
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_liuhai_a_outputCurves_GRP",
+      "image_aspect_ratio": 0.9043112513144059,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_liuhai_a_outputCurves_GRP_1785386473874.png",
+      "label": "HA_maofa_liuhai_a_outputCurves_GRP",
+      "part": "HA_maofa_liuhai_a_outputCurves_GRP",
+      "rect": [
+        0.20713333333333336,
+        0.09648116279069767,
+        0.12573333333333334,
+        0.13903767441860465
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_liuhai_b_outputCurves_GRP",
+      "image_aspect_ratio": 1.1605937921727396,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_liuhai_b_outputCurves_GRP_1785386477554.png",
+      "label": "HA_maofa_liuhai_b_outputCurves_GRP",
+      "part": "HA_maofa_liuhai_b_outputCurves_GRP",
+      "rect": [
+        0.3604666666666667,
+        0.11183232558139534,
+        0.12573333333333334,
+        0.1083353488372093
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_liuhai_c_outputCurves_GRP",
+      "image_aspect_ratio": 1.018957345971564,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_liuhai_c_outputCurves_GRP_1785386482042.png",
+      "label": "HA_maofa_liuhai_c_outputCurves_GRP",
+      "part": "HA_maofa_liuhai_c_outputCurves_GRP",
+      "rect": [
+        0.5138000000000001,
+        0.1043029457364341,
+        0.12573333333333334,
+        0.12339410852713179
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_liuhai_outputCurves_GRP",
+      "image_aspect_ratio": 1.0723192019950125,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_liuhai_outputCurves_GRP_1785386485889.png",
+      "label": "HA_maofa_liuhai_outputCurves_GRP",
+      "part": "HA_maofa_liuhai_outputCurves_GRP",
+      "rect": [
+        0.6671333333333335,
+        0.10737317829457364,
+        0.12573333333333334,
+        0.1172536434108527
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_maofa_b_outputCurves_GRP",
+      "image_aspect_ratio": 0.889348500517063,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_maofa_b_outputCurves_GRP_1785386489707.png",
+      "label": "HA_maofa_maofa_b_outputCurves_GRP",
+      "part": "HA_maofa_maofa_b_outputCurves_GRP",
+      "rect": [
+        0.8206164770768701,
+        0.09548000000000001,
+        0.12543371251292654,
+        0.14103999999999997
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_maofa_outputCurves_GRP",
+      "image_aspect_ratio": 0.889348500517063,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_maofa_outputCurves_GRP_1785386493404.png",
+      "label": "HA_maofa_maofa_outputCurves_GRP",
+      "part": "HA_maofa_maofa_outputCurves_GRP",
+      "rect": [
+        0.05394981041020341,
+        0.26748,
+        0.12543371251292654,
+        0.14103999999999997
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_mhb_a_outputCurves_GRP",
+      "image_aspect_ratio": 1.1637347767253046,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_mhb_a_outputCurves_GRP_1785386496951.png",
+      "label": "HA_maofa_mhb_a_outputCurves_GRP",
+      "part": "HA_maofa_mhb_a_outputCurves_GRP",
+      "rect": [
+        0.20713333333333336,
+        0.28397852713178295,
+        0.12573333333333334,
+        0.1080429457364341
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_mhb_b_outputCurves_GRP",
+      "image_aspect_ratio": 1.1559139784946237,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_mhb_b_outputCurves_GRP_1785386501210.png",
+      "label": "HA_maofa_mhb_b_outputCurves_GRP",
+      "part": "HA_maofa_mhb_b_outputCurves_GRP",
+      "rect": [
+        0.3604666666666667,
+        0.28361302325581395,
+        0.12573333333333334,
+        0.10877395348837209
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_mhb_c_outputCurves_GRP",
+      "image_aspect_ratio": 1.1684782608695652,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_mhb_c_outputCurves_GRP_1785386504868.png",
+      "label": "HA_maofa_mhb_c_outputCurves_GRP",
+      "part": "HA_maofa_mhb_c_outputCurves_GRP",
+      "rect": [
+        0.5138000000000001,
+        0.2841978294573643,
+        0.12573333333333334,
+        0.10760434108527132
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_pifa_a_outputCurves_GRP",
+      "image_aspect_ratio": 0.9873708381171068,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_pifa_a_outputCurves_GRP_1785386508453.png",
+      "label": "HA_maofa_pifa_a_outputCurves_GRP",
+      "part": "HA_maofa_pifa_a_outputCurves_GRP",
+      "rect": [
+        0.6671333333333335,
+        0.27432922480620153,
+        0.12573333333333334,
+        0.1273415503875969
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_pifa_outputCurves_GRP",
+      "image_aspect_ratio": 1.048780487804878,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_pifa_outputCurves_GRP_1785386512141.png",
+      "label": "HA_maofa_pifa_outputCurves_GRP",
+      "part": "HA_maofa_pifa_outputCurves_GRP",
+      "rect": [
+        0.8204666666666668,
+        0.27805736434108524,
+        0.12573333333333334,
+        0.11988527131782946
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_suifa_B_outputCurves_GRP",
+      "image_aspect_ratio": 1.186206896551724,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_suifa_B_outputCurves_GRP_1785386516455.png",
+      "label": "HA_maofa_suifa_B_outputCurves_GRP",
+      "part": "HA_maofa_suifa_B_outputCurves_GRP",
+      "rect": [
+        0.05380000000000001,
+        0.4570019379844961,
+        0.12573333333333334,
+        0.10599612403100776
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_suifa_a_outputCurves_GRP",
+      "image_aspect_ratio": 1.0424242424242425,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_suifa_a_outputCurves_GRP_1785386520554.png",
+      "label": "HA_maofa_suifa_a_outputCurves_GRP",
+      "part": "HA_maofa_suifa_a_outputCurves_GRP",
+      "rect": [
+        0.20713333333333336,
+        0.4496918604651163,
+        0.12573333333333334,
+        0.12061627906976743
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_suifa_outputCurves_GRP",
+      "image_aspect_ratio": 0.9828571428571429,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_suifa_outputCurves_GRP_1785386524172.png",
+      "label": "HA_maofa_suifa_outputCurves_GRP",
+      "part": "HA_maofa_suifa_outputCurves_GRP",
+      "rect": [
+        0.3604666666666667,
+        0.44603682170542636,
+        0.12573333333333334,
+        0.12792635658914728
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_touding_a_outputCurves_GRP",
+      "image_aspect_ratio": 1.0565110565110565,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_touding_a_outputCurves_GRP_1785386527755.png",
+      "label": "HA_maofa_touding_a_outputCurves_GRP",
+      "part": "HA_maofa_touding_a_outputCurves_GRP",
+      "rect": [
+        0.5138000000000001,
+        0.45049596899224803,
+        0.12573333333333334,
+        0.11900806201550389
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_touding_outputCurves_GRP",
+      "image_aspect_ratio": 0.9043112513144059,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_touding_outputCurves_GRP_1785386531470.png",
+      "label": "HA_maofa_touding_outputCurves_GRP",
+      "part": "HA_maofa_touding_outputCurves_GRP",
+      "rect": [
+        0.6671333333333335,
+        0.44048116279069766,
+        0.12573333333333334,
+        0.13903767441860465
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_wanzi_a_outputCurves_GRP",
+      "image_aspect_ratio": 0.9357997823721437,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_wanzi_a_outputCurves_GRP_1785386535102.png",
+      "label": "HA_maofa_wanzi_a_outputCurves_GRP",
+      "part": "HA_maofa_wanzi_a_outputCurves_GRP",
+      "rect": [
+        0.8204666666666668,
+        0.44282038759689923,
+        0.12573333333333334,
+        0.13435922480620155
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_wanzi_b_outputCurves_GRP",
+      "image_aspect_ratio": 0.9188034188034188,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_wanzi_b_outputCurves_GRP_1785386539005.png",
+      "label": "HA_maofa_wanzi_b_outputCurves_GRP",
+      "part": "HA_maofa_wanzi_b_outputCurves_GRP",
+      "rect": [
+        0.05380000000000001,
+        0.6135776744186046,
+        0.12573333333333334,
+        0.1368446511627907
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_HA_maofa_wanzi_c_outputCurves_GRP",
+      "image_aspect_ratio": 0.9307359307359307,
+      "image_path": "assets/cloth_graphics/hair_HA_maofa_wanzi_c_outputCurves_GRP_1785386542623.png",
+      "label": "HA_maofa_wanzi_c_outputCurves_GRP",
+      "part": "HA_maofa_wanzi_c_outputCurves_GRP",
+      "rect": [
+        0.20713333333333336,
+        0.6144548837209302,
+        0.12573333333333334,
+        0.13509023255813954
+      ],
+      "shape": "image"
+    }
+  ]
+}

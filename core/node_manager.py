@@ -58,6 +58,10 @@ class NodeManager(object):
         (("hair_abc_node",), "/obj/{role}/alembic27"),
         (("hair_display_node",), "/obj/{role}/hair"),
         (("hair_root",), "/obj/{role}_hair/hair_out"),
+        (("hair", "sim_out"), "/obj/{role}_hair/sim_out_hair"),
+        (("hair", "rescale_object"), "/obj/cloth_rescale3"),
+        (("hair", "abc_out_object"), "/obj/{role}_abc_out"),
+        (("hair", "top_network"), "/obj/{role}_hair/topnet1"),
         (("hair", "abc_node"), "/obj/{role}/alembic27"),
         (("hair", "display_node"), "/obj/{role}/hair"),
         (("hair", "root"), "/obj/{role}_hair/hair_out"),
@@ -84,6 +88,10 @@ class NodeManager(object):
         "hair_abc": ("alembic", "null"),
         "hair_display": ("null",),
         "hair_root": ("null",),
+        "hair_sim_out": ("null",),
+        "hair_rescale_object": ("geo",),
+        "hair_abc_out_object": ("geo",),
+        "hair_top_network": ("topnet",),
     }
     # These are the only externally authored entry nodes that need a stable
     # identity across a HIP rename or network move.  Generated part nodes are
@@ -110,6 +118,10 @@ class NodeManager(object):
         ("hair_abc", ("hair_abc_node",)),
         ("hair_display", ("hair_display_node",)),
         ("hair_root", ("hair_root",)),
+        ("hair_sim_out", ("hair", "sim_out")),
+        ("hair_rescale_object", ("hair", "rescale_object")),
+        ("hair_abc_out_object", ("hair", "abc_out_object")),
+        ("hair_top_network", ("hair", "top_network")),
     )
 
     def __init__(self, node_config=None):
@@ -122,28 +134,22 @@ class NodeManager(object):
         self.output_match_cardinality = "one_to_one"
 
     def infer_scene_role_name(self, default=None):
-        """Infer the role root name used by fixed /obj/<role> tool paths."""
+        """Infer the role root name from stable scene-entry paths only.
+
+        Generated part, warp, hair group, cache and export nodes may contain
+        old role paths after an artist edits or rebuilds a scene.  Those nodes
+        should never vote on the project role; only fixed entry bindings do.
+        """
         configured = self._safe_optional_name(
             self.node_config.get("scene_role_name", "")
         )
         default = default or self.DEFAULT_SCENE_ROLE_NAME
         counts = {}
-
-        def visit(value):
-            if isinstance(value, dict):
-                for child in value.values():
-                    visit(child)
-                return
-            if isinstance(value, (list, tuple)):
-                for child in value:
-                    visit(child)
-                return
-            if isinstance(value, str):
-                role_name = self._role_name_from_obj_path(value)
-                if role_name:
-                    counts[role_name] = counts.get(role_name, 0) + 1
-
-        visit(self.node_config)
+        for role, key_path in self.SCENE_ROLE_BINDINGS:
+            node_path = self._get_config_path(key_path)
+            role_name = self._role_name_from_obj_path(node_path)
+            if role_name:
+                counts[role_name] = counts.get(role_name, 0) + 1
         if not counts:
             return configured or self._safe_node_name(default)
         if configured and configured in counts:
@@ -151,15 +157,21 @@ class NodeManager(object):
         return sorted(counts.items(), key=lambda item: (-item[1], item[0]))[0][0]
 
     def current_scene_role_name(self, default=None):
-        """Return the explicit scene role, preferring the HIP role_info parm."""
-        info_role_name = self._role_info_scene_role_name()
-        if info_role_name:
-            return info_role_name
+        """Return the explicit scene role before falling back to scene markers.
+
+        The UI and project config are the authoritative source while the tool is
+        open.  /obj/null1.role_name is still used as a fallback for reopening an
+        existing HIP, but it must not override a role the artist has already set
+        in the tool panel.
+        """
         configured = self._safe_optional_name(
             self.node_config.get("scene_role_name", "")
         )
         if configured:
             return configured
+        info_role_name = self._role_info_scene_role_name()
+        if info_role_name:
+            return info_role_name
         return self.infer_scene_role_name(default=default)
 
     def _role_info_scene_role_name(self):
@@ -550,6 +562,110 @@ class NodeManager(object):
                 result["updated"][role] = selected_path
         return result
 
+    def adopt_existing_scene(self, target_role_name=None, source_role_name=None):
+        """Bind this tool to an already-built HIP without creating nodes.
+
+        This is the "old file to new standard file" entry point.  It locates
+        stable template nodes that already exist under the best matching source
+        role roots, writes those paths into node_config, tags the nodes for
+        future Auto Locate, and preserves target_role_name as the desired role
+        for a later Apply Role rename.
+        """
+        result = {
+            "target_role": "",
+            "source_role": "",
+            "adopted": {},
+            "missing": [],
+            "bound": {},
+            "cleared": [],
+        }
+        if hou is None:
+            return result
+        target_role = self._safe_optional_name(
+            target_role_name or self.node_config.get("scene_role_name", "")
+        )
+        source_role = self._safe_optional_name(source_role_name or "")
+        if not source_role:
+            source_role = self._best_existing_scene_role(target_role)
+        if not target_role:
+            target_role = source_role or self.current_scene_role_name()
+        result["target_role"] = target_role
+        result["source_role"] = source_role
+        if target_role:
+            self.node_config["scene_role_name"] = target_role
+        if not source_role:
+            return result
+
+        for role, key_path in self.SCENE_ROLE_BINDINGS:
+            template = self._role_template_for_key_path(key_path)
+            if not template:
+                result["missing"].append(role)
+                continue
+            candidate_path = template.format(role=source_role)
+            node = self.get_node(candidate_path)
+            if node is None:
+                result["missing"].append(role)
+                continue
+            self._set_config_path(key_path, node.path())
+            result["adopted"][role] = node.path()
+
+        bind_result = self.bind_scene_node_roles()
+        result["bound"] = bind_result.get("bound", {})
+        result["cleared"] = bind_result.get("cleared", [])
+        result["missing"] = sorted(set(result["missing"] + bind_result.get("missing", [])))
+        return result
+
+    def _role_template_for_key_path(self, key_path):
+        key_tuple = tuple(key_path)
+        for template_key_path, template in self.ROLE_TEMPLATE_PATHS:
+            if tuple(template_key_path) == key_tuple:
+                return template
+        return ""
+
+    def _best_existing_scene_role(self, preferred_role=None):
+        scores = self._existing_scene_role_scores()
+        if not scores:
+            return ""
+        preferred_role = self._safe_optional_name(preferred_role or "")
+        if preferred_role and preferred_role in scores:
+            return preferred_role
+        return sorted(scores.items(), key=lambda item: (-item[1], item[0]))[0][0]
+
+    def _existing_scene_role_scores(self):
+        result = {}
+        obj = self.get_node("/obj")
+        if obj is None:
+            return result
+        try:
+            children = list(obj.children())
+        except Exception:
+            children = []
+        root_names = set()
+        for node in children:
+            try:
+                root_names.add(node.name())
+            except Exception:
+                pass
+        role_names = set()
+        for root_name in root_names:
+            if root_name == "null1":
+                continue
+            role_name = self._role_name_from_obj_path("/obj/{}".format(root_name))
+            if role_name:
+                role_names.add(role_name)
+        for role_name in role_names:
+            score = 0
+            for suffix in self.ROLE_OBJECT_SUFFIXES:
+                if role_name + suffix in root_names:
+                    score += 10
+            for key_path, template in self.ROLE_TEMPLATE_PATHS:
+                node = self.get_node(template.format(role=role_name))
+                if node is not None:
+                    score += 1
+            if score > 0:
+                result[role_name] = score
+        return result
+
     def has_scene_role_bindings(self):
         """Whether this HIP owns role-tagged entry nodes for scene-local paths."""
         # This is called by ordinary save/build actions, so avoid a full scene
@@ -778,6 +894,39 @@ class NodeManager(object):
             if node.parm(parm_name) is not None:
                 return self.set_node_parm(node.path(), parm_name, abc_path or "")
         return False
+
+    def get_hair_sim_out_path(self):
+        path = self.node_config.get("hair", {}).get("sim_out", "")
+        if path:
+            return path
+        role_name = self.current_scene_role_name(default=self.DEFAULT_SCENE_ROLE_NAME)
+        return "/obj/{}_hair/sim_out_hair".format(role_name)
+
+    def get_hair_rescale_object_path(self):
+        return (
+            self.node_config.get("hair", {}).get("rescale_object", "")
+            or "/obj/cloth_rescale3"
+        )
+
+    def get_hair_abc_out_object_path(self):
+        path = self.node_config.get("hair", {}).get("abc_out_object", "")
+        if path:
+            return path
+        role_name = self.current_scene_role_name(default=self.DEFAULT_SCENE_ROLE_NAME)
+        return "/obj/{}_abc_out".format(role_name)
+
+    def get_hair_top_network_path(self):
+        path = self.node_config.get("hair", {}).get("top_network", "")
+        if path:
+            return path
+        role_name = self.current_scene_role_name(default=self.DEFAULT_SCENE_ROLE_NAME)
+        return "/obj/{}_hair/topnet1".format(role_name)
+
+    def get_hair_abc_output_dir(self):
+        return self.node_config.get("hair", {}).get(
+            "abc_output_dir",
+            "$HIP/hair_abc"
+        )
 
     def get_part_display_node_path(self, part_name):
         configured = (
@@ -1459,6 +1608,9 @@ class NodeManager(object):
         groups = {}
         for path in leaves:
             group_name = self._hair_group_name_from_path(path, group_level)
+            group_name = self._hair_group_token(group_name)
+            if not group_name:
+                continue
             groups.setdefault(group_name, [])
             if path not in groups[group_name]:
                 groups[group_name].append(path)
@@ -1483,7 +1635,8 @@ class NodeManager(object):
         hair_data["abc_path"] = self.get_hair_abc_file_path()
         hair_data["group_level"] = group_level or self.node_config.get("hair_group_level", "parent")
         hair_data["selected_paths"] = list(paths or self.node_config.get("hair_selected_paths", []) or [])
-        hair_groups = hair_data.setdefault("groups", {})
+        previous_groups = hair_data.setdefault("groups", {})
+        hair_groups = {}
         result = {}
         for index, group_name in enumerate(sorted(groups)):
             result[group_name] = self._ensure_hair_group_nodes(
@@ -1493,14 +1646,196 @@ class NodeManager(object):
                 index,
                 len(groups)
             )
+            if group_name in previous_groups and previous_groups[group_name].get("flow"):
+                result[group_name]["flow"] = previous_groups[group_name].get("flow", {})
             hair_groups[group_name] = result[group_name]
+        hair_data["groups"] = hair_groups
+        self._ensure_hair_flow_nodes(root, result)
         merge_node = self._ensure_hair_merge_node(root, result)
         hair_data["merge"] = merge_node.path() if merge_node is not None else ""
+        disabled_merge = self.get_node(hair_data.get("disabled_merge", ""))
         return {
             "created": True,
             "groups": result,
             "merge": merge_node.path() if merge_node is not None else "",
+            "disabled_merge": disabled_merge.path() if disabled_merge is not None else "",
         }
+
+    def ensure_hair_flow_nodes(self):
+        if hou is None:
+            return {}
+        root = self.ensure_hair_root_node()
+        hair_data = self.node_config.setdefault("hair", {})
+        self.sync_existing_hair_groups_from_scene()
+        all_groups = hair_data.setdefault("groups", {})
+        groups = {
+            group_name: all_groups[group_name]
+            for group_name in self.hair_group_names()
+            if group_name in all_groups
+        }
+        if root is None or not groups:
+            return {}
+        self._ensure_hair_flow_nodes(root, groups)
+        merge_node = self._ensure_hair_merge_node(root, all_groups)
+        hair_data["merge"] = merge_node.path() if merge_node is not None else ""
+        disabled_merge = self.get_node(hair_data.get("disabled_merge", ""))
+        hair_data["disabled_merge"] = disabled_merge.path() if disabled_merge is not None else ""
+        return groups
+
+    def hair_group_names(self):
+        groups = self.node_config.get("hair", {}).get("groups", {}) or {}
+        return [
+            group_name for group_name in sorted(groups)
+            if self._hair_group_is_scene_valid(groups.get(group_name, {}))
+        ]
+
+    def _hair_group_is_scene_valid(self, group_data):
+        if hou is None:
+            return bool(group_data)
+        for key in ("null", "blast", "group", "attribute_wrangle", "vellum_hair", "vellum_pin", "vellumpack"):
+            if self.get_node((group_data or {}).get(key, "")) is not None:
+                return True
+        return False
+
+    def sync_existing_hair_groups_from_scene(self):
+        if hou is None:
+            return {}
+        root = self.get_node(self.get_hair_root_path())
+        parent = root.parent() if root is not None else None
+        if parent is None:
+            return {}
+        hair_data = self.node_config.setdefault("hair", {})
+        groups = hair_data.setdefault("groups", {})
+        discovered = {}
+        try:
+            children = list(parent.children())
+        except Exception:
+            children = []
+        for node in children:
+            try:
+                name = node.name()
+            except Exception:
+                continue
+            if not name.startswith("null_"):
+                continue
+            group_name = name[len("null_"):]
+            group_data = groups.setdefault(group_name, {"name": group_name})
+            group_data["name"] = group_name
+            group_data["null"] = node.path()
+            for key, prefix in (
+                    ("blast", "blast_"),
+                    ("group", "grp_"),
+                    ("attribute_wrangle", "attribwrangle_"),
+                    ("vellum_hair", "vellum_hair_"),
+                    ("vellum_pin", "vellum_pin_"),
+                    ("vellumpack", "vellumpack_")):
+                candidate = parent.node(prefix + group_name)
+                if candidate is not None:
+                    group_data[key] = candidate.path()
+            self._sync_hair_flow_state_from_nodes(group_name, group_data)
+            discovered[group_name] = group_data
+        stale = [
+            group_name for group_name, group_data in groups.items()
+            if group_name not in discovered and not self._hair_group_is_scene_valid(group_data)
+        ]
+        for group_name in stale:
+            groups.pop(group_name, None)
+        return discovered
+
+    def _sync_hair_flow_state_from_nodes(self, group_name, group_data):
+        flow = group_data.setdefault("flow", {})
+        solve_enabled = flow.get("solve_enabled", True)
+        solver_nodes_found = False
+        for key in ("vellum_hair", "vellum_pin", "vellumpack"):
+            node = self.get_node(group_data.get(key, ""))
+            if node is None:
+                continue
+            solver_nodes_found = True
+            try:
+                if node.isBypassed():
+                    solve_enabled = False
+            except Exception:
+                pass
+        if solver_nodes_found or "solve_enabled" not in flow:
+            flow["solve_enabled"] = bool(solve_enabled)
+        vellum_hair = self.get_node(group_data.get("vellum_hair", ""))
+        if vellum_hair is not None:
+            values = flow.setdefault("vellum_hair", {})
+            for parm_name in (
+                    "density",
+                    "thickness",
+                    "stretchstiffness",
+                    "stretchstiffnessexp",
+                    "bendstiffness",
+                    "bendstiffnessexp",
+                    "benddampingratio"):
+                parm = vellum_hair.parm(parm_name)
+                if parm is None:
+                    continue
+                try:
+                    value = parm.evalAsString() if parm_name.endswith("exp") else parm.eval()
+                    values[parm_name] = int(float(value)) if parm_name.endswith("exp") else value
+                except Exception:
+                    pass
+        vellum_pin = self.get_node(group_data.get("vellum_pin", ""))
+        if vellum_pin is not None:
+            values = flow.setdefault("vellum_pin", {})
+            for parm_name in ("stretchstiffness", "stretchstiffnessexp"):
+                parm = vellum_pin.parm(parm_name)
+                if parm is None:
+                    continue
+                try:
+                    value = parm.evalAsString() if parm_name.endswith("exp") else parm.eval()
+                    values[parm_name] = int(float(value)) if parm_name.endswith("exp") else value
+                except Exception:
+                    pass
+    def get_hair_group_data(self, group_name):
+        return (
+            self.node_config
+            .setdefault("hair", {})
+            .setdefault("groups", {})
+            .setdefault(group_name, {})
+        )
+
+    def get_hair_flow_node_path(self, group_name, key):
+        return self.get_hair_group_data(group_name).get(key, "")
+
+    def get_hair_flow_node_parm(self, group_name, key, parm_name, default=None):
+        return self.get_node_parm(
+            self.get_hair_flow_node_path(group_name, key),
+            parm_name,
+            default
+        )
+
+    def set_hair_flow_node_parm(self, group_name, key, parm_name, value):
+        node = self.get_node(self.get_hair_flow_node_path(group_name, key))
+        return self._set_node_parm_if_exists(node, parm_name, value)
+
+    def set_hair_flow_node_menu_parm(self, group_name, key, parm_name, value):
+        node = self.get_node(self.get_hair_flow_node_path(group_name, key))
+        return self._set_menu_parm_if_valid(node, parm_name, value)
+
+    def set_hair_flow_stiffness_exp(self, group_name, key, parm_name, value):
+        node = self.get_node(self.get_hair_flow_node_path(group_name, key))
+        return self._set_vellum_stiffness_exp(node, parm_name, value)
+
+    def hair_group_solve_enabled(self, group_name):
+        flow = self.get_hair_group_data(group_name).setdefault("flow", {})
+        if "solve_enabled" not in flow:
+            flow["solve_enabled"] = True
+        return bool(flow.get("solve_enabled", True))
+
+    def set_hair_group_solve_enabled(self, group_name, enabled):
+        group_data = self.get_hair_group_data(group_name)
+        group_data.setdefault("flow", {})["solve_enabled"] = bool(enabled)
+        for key in ("vellum_hair", "vellum_pin", "vellumpack"):
+            node = self.get_node(group_data.get(key, ""))
+            if node is not None:
+                try:
+                    node.bypass(not bool(enabled))
+                except Exception:
+                    pass
+        return True
 
     def _ensure_hair_group_nodes(self, root, group_name, object_paths, index, total_count):
         parent = root.parent()
@@ -1560,38 +1895,198 @@ class NodeManager(object):
             "group_pattern": group_pattern,
         }
 
+    def _ensure_hair_flow_nodes(self, root, group_results):
+        parent = root.parent() if root is not None else None
+        if parent is None:
+            return {}
+        result = {}
+        for index, group_name in enumerate(sorted(group_results or {})):
+            group_data = group_results[group_name]
+            safe_group = self._safe_node_name(group_name)
+            previous = self.get_node(group_data.get("null", ""))
+            if previous is None:
+                result[group_name] = group_data
+                continue
+
+            wrangle = self._ensure_child_sop_node(
+                parent,
+                "attribwrangle",
+                "attribwrangle_{}".format(safe_group),
+                previous,
+                self._hair_layout_position(root, index, len(group_results), 4)
+            )
+            if wrangle is not None:
+                self._configure_hair_glue_wrangle(group_name, wrangle)
+                group_data["attribute_wrangle"] = wrangle.path()
+                previous = wrangle
+
+            solve_enabled = self.hair_group_solve_enabled(group_name)
+            if not solve_enabled:
+                self.set_hair_group_solve_enabled(group_name, False)
+                result[group_name] = group_data
+                continue
+
+            vellum_hair = self._ensure_child_sop_node(
+                parent,
+                "vellumconstraints",
+                "vellum_hair_{}".format(safe_group),
+                previous,
+                self._hair_layout_position(root, index, len(group_results), 5)
+            )
+            if vellum_hair is not None:
+                self._configure_hair_vellum(group_name, vellum_hair)
+                group_data["vellum_hair"] = vellum_hair.path()
+                previous = vellum_hair
+
+            vellum_pin = self._ensure_child_sop_node(
+                parent,
+                "vellumconstraints",
+                "vellum_pin_{}".format(safe_group),
+                previous,
+                self._hair_layout_position(root, index, len(group_results), 6)
+            )
+            if vellum_pin is not None:
+                self._configure_hair_pin(group_name, vellum_pin)
+                self._connect_second_input_from_output(vellum_pin, vellum_hair, 1)
+                group_data["vellum_pin"] = vellum_pin.path()
+                previous = vellum_pin
+
+            vellumpack = self._ensure_child_sop_node(
+                parent,
+                "vellumpack",
+                "vellumpack_{}".format(safe_group),
+                previous,
+                self._hair_layout_position(root, index, len(group_results), 7)
+            )
+            if vellumpack is not None:
+                self._set_node_parm_if_exists(vellumpack, "doname", 1)
+                self._connect_second_input_from_output(vellumpack, vellum_pin, 1)
+                group_data["vellumpack"] = vellumpack.path()
+            result[group_name] = group_data
+        return result
+
+    def _configure_hair_glue_wrangle(self, group_name, wrangle):
+        if wrangle is None:
+            return
+        self._ensure_float_ramp_parm(wrangle, "ramp_curveu", "Glue CurveU Ramp")
+        self._ensure_float_ramp_parm(wrangle, "ramp_vblend", "Velocity Blend Ramp")
+        snippet = (
+            'if(@curveu <0.02){\n'
+            '    f@glue=1;\n'
+            '}\n'
+            'else{\n'
+            '    f@glue = chramp("ramp_curveu",@curveu);\n'
+            '     f@vblend = chramp("ramp_vblend",@curveu);\n'
+            '    @Cd = @glue;\n'
+            '}    \n'
+            '@disableexternal =@glue;'
+        )
+        self._set_node_parm_if_exists(wrangle, "snippet", snippet)
+
+    def _configure_hair_vellum(self, group_name, node):
+        flow = (
+            self.get_hair_group_data(group_name)
+            .setdefault("flow", {})
+            .setdefault("vellum_hair", {})
+        )
+        self._set_menu_parm_if_valid(node, "constrainttype", "hair")
+        self._set_menu_parm_if_valid(node, "domass", "calcvarying")
+        self._set_node_parm_if_exists(node, "density", flow.get("density", 0.000003))
+        self._set_menu_parm_if_valid(node, "dothickness", "on")
+        self._set_node_parm_if_exists(node, "thickness", flow.get("thickness", 0.0003))
+        self._set_node_parm_if_exists(node, "pingroup", "roots")
+        self._set_node_parm_if_exists(node, "matchanimation", 1)
+        self._set_node_parm_if_exists(node, "stretchstiffness", flow.get("stretchstiffness", 1))
+        self._set_menu_parm_if_valid(node, "stretchstiffnessexp", str(flow.get("stretchstiffnessexp", 3)))
+        self._set_node_parm_if_exists(node, "bendstiffness", flow.get("bendstiffness", 5))
+        self._set_menu_parm_if_valid(node, "bendstiffnessexp", str(flow.get("bendstiffnessexp", -7)))
+        self._set_node_parm_if_exists(node, "benddampingratio", flow.get("benddampingratio", 0.03))
+
+    def _configure_hair_pin(self, group_name, node):
+        flow = (
+            self.get_hair_group_data(group_name)
+            .setdefault("flow", {})
+            .setdefault("vellum_pin", {})
+        )
+        self._set_menu_parm_if_valid(node, "constrainttype", "pin")
+        self._set_menu_parm_if_valid(node, "pintype", "soft")
+        self._set_menu_parm_if_valid(node, "pinrotation", "none")
+        self._set_node_parm_if_exists(node, "matchanimation", 1)
+        self._set_node_parm_if_exists(node, "stretchstiffness", flow.get("stretchstiffness", 5))
+        self._set_menu_parm_if_valid(node, "stretchstiffnessexp", str(flow.get("stretchstiffnessexp", -3)))
+        self._set_menu_parm_if_valid(node, "stretchstiffnessscalemode", "attrib")
+        self._set_node_parm_if_exists(node, "stretchstiffnessattrib", "glue")
+
     def _ensure_hair_merge_node(self, root, group_results):
         parent = root.parent() if root is not None else None
         if parent is None:
             return None
-        merge = parent.node("merge_hair")
-        created = False
-        if merge is not None and not self._node_type_matches(merge, "merge"):
-            return None
+        merge = self._ensure_child_merge_node(
+            parent,
+            "merge_hair",
+            self._hair_layout_position(root, 0, 1, 8)
+        )
+        disabled_merge = self._ensure_child_merge_node(
+            parent,
+            "merge_hair_disabled",
+            self._hair_layout_position(root, 0, 1, 9)
+        )
         if merge is None:
+            return None
+        enabled_nodes = []
+        disabled_nodes = []
+        for group_name in sorted(group_results or {}):
+            group_data = group_results[group_name]
+            solve_enabled = self.hair_group_solve_enabled(group_name)
+            if not solve_enabled:
+                disabled_node = (
+                    self.get_node(group_data.get("attribute_wrangle", ""))
+                    or self.get_node(group_data.get("null", ""))
+                )
+                if disabled_node is not None:
+                    disabled_nodes.append(disabled_node)
+                continue
+            output_node = (
+                self.get_node(group_data.get("vellumpack", ""))
+                or self.get_node(group_data.get("attribute_wrangle", ""))
+            )
+            if output_node is not None:
+                enabled_nodes.append(output_node)
+        self._set_merge_inputs(merge, enabled_nodes)
+        self._set_merge_inputs(disabled_merge, disabled_nodes)
+        hair_data = self.node_config.setdefault("hair", {})
+        hair_data["merge"] = merge.path()
+        hair_data["disabled_merge"] = disabled_merge.path() if disabled_merge is not None else ""
+        return merge
+
+    def _ensure_child_merge_node(self, parent, node_name, position):
+        node = parent.node(node_name) if parent is not None else None
+        if node is not None and not self._node_type_matches(node, "merge"):
+            return None
+        if node is None:
             try:
-                merge = parent.createNode("merge", "merge_hair")
-                created = True
+                node = parent.createNode("merge", node_name)
+                node.setPosition(position)
             except Exception:
                 return None
-        null_nodes = []
-        for group_name in sorted(group_results or {}):
-            null_node = self.get_node(group_results[group_name].get("null", ""))
-            if null_node is not None:
-                null_nodes.append(null_node)
+        return node
+
+    def _set_merge_inputs(self, merge, input_nodes):
+        if merge is None:
+            return False
         try:
-            for input_index, _input in enumerate(merge.inputs()):
+            clear_count = max(
+                len(merge.inputs()),
+                len(input_nodes or []),
+                len(getattr(merge, "inputConnections", lambda: [])())
+            )
+            for input_index in range(clear_count):
                 merge.setInput(input_index, None)
-            for input_index, null_node in enumerate(null_nodes):
-                merge.setInput(input_index, null_node)
+            for input_index, input_node in enumerate(input_nodes or []):
+                merge.setInput(input_index, input_node)
+            return True
         except Exception:
-            pass
-        if created:
-            try:
-                merge.setPosition(self._hair_layout_position(root, 0, 1, 4))
-            except Exception:
-                pass
-        return merge
+            return False
 
     def _rename_existing_child_node(self, parent, old_name, new_name, type_names=()):
         if parent is None or old_name == new_name:
@@ -1671,28 +2166,362 @@ class NodeManager(object):
 
     def _hair_group_pattern(self, group_name, object_paths=None):
         prefixes = []
-        target = str(group_name or "").replace("\\", "/").strip().strip("/")
+        target = self._hair_group_token(group_name)
         for object_path in object_paths or []:
             normalized = str(object_path or "").replace("\\", "/").strip("/")
             parts = [part for part in normalized.split("/") if part]
-            if not parts:
+            if not parts or not target:
                 continue
+            safe_parts = [self._hair_group_token(part) for part in parts]
             try:
-                index = parts.index(target)
+                index = safe_parts.index(target)
             except ValueError:
                 continue
             prefix = "/" + "/".join(parts[:index + 1])
             if prefix not in prefixes:
                 prefixes.append(prefix)
         if not prefixes:
-            prefixes = ["/" + self._hair_group_token(group_name)]
-        return " ".join("@path={}*".format(prefix) for prefix in prefixes)
+            prefixes = ["/" + (target or "hair")]
+        pattern = " ".join("@path={}*".format(prefix) for prefix in prefixes if prefix and prefix != "/")
+        return pattern or "@path=/{}*".format(target or "hair")
 
     def _hair_group_token(self, group_name):
         token = str(group_name or "").replace("\\", "/").strip().strip("/")
         if not token:
             token = "hair"
         return self._safe_node_name(token.rsplit("/", 1)[-1])
+
+    def ensure_hair_abc_export_nodes(self, mode="split", options=None):
+        """Build/update the post-sim hair ABC export staging network.
+
+        Two modes are supported:
+        - ``direct``: export the complete /obj/<role>_hair/sim_out_hair stream.
+        - ``split``: blast sim_out_hair again by the stored hair group rule,
+          then stage each group through /obj/cloth_rescale3 and
+          /obj/<role>_abc_out before a SOP rop_alembic node writes the ABC.
+        """
+        result = {
+            "created": False,
+            "mode": mode,
+            "exports": {},
+            "sim_out": self.get_hair_sim_out_path(),
+            "rescale_object": self.get_hair_rescale_object_path(),
+            "abc_out_object": self.get_hair_abc_out_object_path(),
+            "top_network": self.get_hair_top_network_path(),
+        }
+        if hou is None:
+            return result
+        options = dict(options or {})
+        mode = mode or options.get("mode") or "split"
+        output_dir = options.get("output_dir") or self.get_hair_abc_output_dir()
+        frame_range = self._normalized_frame_options(options)
+        sim_out = self.get_node(result["sim_out"])
+        if sim_out is None:
+            raise RuntimeError(
+                "Hair sim output node does not exist: {}".format(result["sim_out"])
+            )
+        hair_parent = sim_out.parent()
+        if hair_parent is None:
+            raise RuntimeError("Hair sim output has no parent network: {}".format(sim_out.path()))
+
+        rescale_object = self._ensure_node_at_path(
+            result["rescale_object"],
+            self.ROLE_TEMPLATE_NODE_TYPES.get("hair_rescale_object", ("geo",))
+        )
+        abc_out_object = self._ensure_node_at_path(
+            result["abc_out_object"],
+            self.ROLE_TEMPLATE_NODE_TYPES.get("hair_abc_out_object", ("geo",))
+        )
+        if rescale_object is None or abc_out_object is None:
+            raise RuntimeError("Unable to create hair ABC staging objects.")
+        result["rescale_object"] = rescale_object.path()
+        result["abc_out_object"] = abc_out_object.path()
+
+        export_sources = self._hair_export_sources_for_mode(mode, sim_out)
+        if not export_sources:
+            return result
+
+        for index, export_info in enumerate(export_sources):
+            group_name = export_info["group"]
+            source_node = export_info["source"]
+            source_node = self._ensure_hair_export_group_source(
+                hair_parent,
+                sim_out,
+                group_name,
+                export_info.get("group_pattern", ""),
+                index,
+                len(export_sources),
+                split=(mode != "direct")
+            )
+            if source_node is None:
+                continue
+
+            rescale_null = self._ensure_hair_rescale_reader(
+                rescale_object,
+                group_name,
+                source_node,
+                index,
+                len(export_sources)
+            )
+            abc_nodes = self._ensure_hair_abc_out_reader_and_rop(
+                abc_out_object,
+                group_name,
+                rescale_null,
+                output_dir,
+                frame_range,
+                index,
+                len(export_sources)
+            )
+            result["exports"][group_name] = {
+                "source": source_node.path(),
+                "rescale_null": rescale_null.path() if rescale_null is not None else "",
+                "abc_object_merge": abc_nodes.get("object_merge", ""),
+                "abc_null": abc_nodes.get("null", ""),
+                "rop_alembic": abc_nodes.get("rop_alembic", ""),
+                "filename": abc_nodes.get("filename", ""),
+            }
+            result["created"] = True
+
+        hair_data = self.node_config.setdefault("hair", {})
+        hair_data["sim_out"] = sim_out.path()
+        hair_data["rescale_object"] = rescale_object.path()
+        hair_data["abc_out_object"] = abc_out_object.path()
+        hair_data["abc_output_dir"] = output_dir
+        hair_data["abc_export_mode"] = mode
+        hair_data["abc_frame_range"] = frame_range
+        hair_data["abc_exports"] = result["exports"]
+        return result
+
+    def ensure_hair_abc_top_nodes(self, mode="split", options=None):
+        """Create TOP ropfetch nodes for every managed hair ABC rop_alembic."""
+        options = dict(options or {})
+        export_result = self.ensure_hair_abc_export_nodes(mode=mode, options=options)
+        result = {
+            "top_network": self.get_hair_top_network_path(),
+            "fetches": {},
+            "exports": export_result.get("exports", {}),
+        }
+        if hou is None:
+            return result
+        top_network = self._ensure_node_at_path(
+            result["top_network"],
+            self.ROLE_TEMPLATE_NODE_TYPES.get("hair_top_network", ("topnet",))
+        )
+        if top_network is None:
+            raise RuntimeError(
+                "Unable to create hair TOP network: {}".format(result["top_network"])
+            )
+        result["top_network"] = top_network.path()
+        previous = None
+        for index, group_name in enumerate(sorted(export_result.get("exports", {}))):
+            export_data = export_result["exports"][group_name]
+            rop = self.get_node(export_data.get("rop_alembic", ""))
+            if rop is None:
+                continue
+            fetch_name = "hairabcfetch_{}".format(self._safe_pdg_attribute_name(group_name))
+            fetch = top_network.node(fetch_name)
+            created = False
+            if fetch is None:
+                fetch = top_network.createNode("ropfetch", fetch_name)
+                created = True
+            elif fetch.type().name() != "ropfetch":
+                raise RuntimeError("{} exists but is not a ROP Fetch TOP".format(fetch_name))
+            self._configure_ropfetch_for_rop(
+                fetch,
+                rop,
+                cache_mode="writefiles",
+                single_task=True,
+                frame_options=options
+            )
+            if created:
+                if previous is not None:
+                    self._set_top_node_input(fetch, previous)
+                try:
+                    fetch.setPosition(hou.Vector2(0, -1.5 * (index + 1)))
+                except Exception:
+                    pass
+            else:
+                self._set_top_node_input_if_empty(fetch, previous)
+            previous = fetch
+            result["fetches"][group_name] = fetch.path()
+        hair_data = self.node_config.setdefault("hair", {})
+        hair_data["top_network"] = top_network.path()
+        hair_data["abc_top_fetches"] = result["fetches"]
+        return result
+
+    def _hair_export_sources_for_mode(self, mode, sim_out):
+        if mode == "direct":
+            return [{
+                "group": "hair",
+                "source": sim_out,
+                "group_pattern": "",
+            }]
+        self.sync_existing_hair_groups_from_scene()
+        groups = self.node_config.get("hair", {}).get("groups", {}) or {}
+        exports = []
+        for group_name in self.hair_group_names():
+            group_data = groups.get(group_name, {}) or {}
+            group_pattern = group_data.get("group_pattern") or self._hair_group_pattern(
+                group_name,
+                group_data.get("object_paths", [])
+            )
+            exports.append({
+                "group": group_name,
+                "source": sim_out,
+                "group_pattern": group_pattern,
+            })
+        return exports
+
+    def _ensure_hair_export_group_source(
+            self, parent, sim_out, group_name, group_pattern, index, total_count,
+            split=True):
+        safe_group = self._safe_node_name(group_name)
+        previous = sim_out
+        row = 1
+        if split:
+            blast = self._ensure_child_sop_node(
+                parent,
+                "blast",
+                "blast_export_{}".format(safe_group),
+                sim_out,
+                self._hair_export_layout_position(sim_out, index, total_count, row)
+            )
+            if blast is None:
+                return None
+            self._set_node_parm_if_exists(
+                blast,
+                "group",
+                group_pattern or self._hair_group_pattern(group_name, [])
+            )
+            self._configure_blast_keep_selected(blast)
+            previous = blast
+            row += 1
+        clean = self._ensure_child_sop_node(
+            parent,
+            "clean",
+            "clean_export_{}".format(safe_group),
+            previous,
+            self._hair_export_layout_position(sim_out, index, total_count, row)
+        )
+        if clean is not None:
+            self._configure_hair_export_clean(clean)
+            previous = clean
+            row += 1
+        null_node = self._ensure_child_sop_node(
+            parent,
+            "null",
+            "export_{}".format(safe_group),
+            previous,
+            self._hair_export_layout_position(sim_out, index, total_count, row)
+        )
+        return null_node
+
+    def _configure_hair_export_clean(self, clean):
+        if clean is None:
+            return False
+        for parm_name in (
+                "fusepts",
+                "deldegengeo",
+                "removeunusedgrp",
+                "orientpoly",
+                "reversewinding",
+                "fixoverlap",
+                "deleteoverlap",
+                "delunusedpts",
+                "dodelattribs",
+                "delnans",
+                "make_manifold",
+                "delete_small"):
+            self._set_node_parm_if_exists(clean, parm_name, 0)
+        self._set_node_parm_if_exists(clean, "dodelgroups", 1)
+        self._set_node_parm_if_exists(clean, "delgroups", "*")
+        return True
+
+    def _ensure_hair_rescale_reader(
+            self, rescale_object, group_name, source_node, index, total_count):
+        safe_group = self._safe_node_name(group_name)
+        obj_merge = self._ensure_child_sop_node(
+            rescale_object,
+            "object_merge",
+            "om_{}".format(safe_group),
+            None,
+            self._abc_export_layout_position(index, total_count, 0)
+        )
+        if obj_merge is None:
+            return None
+        self._set_node_parm_if_exists(obj_merge, "objpath1", source_node.path())
+        # Keep object_merge xformtype at Houdini's default in this staging layer.
+        null_node = self._ensure_child_sop_node(
+            rescale_object,
+            "null",
+            "rescale_{}".format(safe_group),
+            obj_merge,
+            self._abc_export_layout_position(index, total_count, 1)
+        )
+        return null_node
+
+    def _ensure_hair_abc_out_reader_and_rop(
+            self, abc_out_object, group_name, rescale_null, output_dir,
+            frame_options, index, total_count):
+        result = {"object_merge": "", "null": "", "rop_alembic": "", "filename": ""}
+        if rescale_null is None:
+            return result
+        safe_group = self._safe_node_name(group_name)
+        obj_merge = self._ensure_child_sop_node(
+            abc_out_object,
+            "object_merge",
+            "om_{}".format(safe_group),
+            None,
+            self._abc_export_layout_position(index, total_count, 0)
+        )
+        if obj_merge is None:
+            return result
+        self._set_node_parm_if_exists(obj_merge, "objpath1", rescale_null.path())
+        self._set_menu_parm_if_valid(obj_merge, "xformtype", "object")
+        out_null = self._ensure_child_sop_node(
+            abc_out_object,
+            "null",
+            "abc_{}".format(safe_group),
+            obj_merge,
+            self._abc_export_layout_position(index, total_count, 1)
+        )
+        rop = self._ensure_child_sop_node(
+            abc_out_object,
+            "rop_alembic",
+            "rop_alembic_{}".format(safe_group),
+            out_null,
+            self._abc_export_layout_position(index, total_count, 2)
+        )
+        filename = self._hair_abc_filename(output_dir, group_name)
+        if rop is not None:
+            self._set_node_parm_if_exists(rop, "filename", filename)
+            self._set_node_parm_if_exists(rop, "mkpath", 1)
+            self._set_menu_parm_if_valid(rop, "trange", "normal")
+            self._set_node_frame_range(rop, ("f1", "f2", "f3"), frame_options)
+            result["rop_alembic"] = rop.path()
+        result["object_merge"] = obj_merge.path()
+        result["null"] = out_null.path() if out_null is not None else ""
+        result["filename"] = filename
+        return result
+
+    def _hair_abc_filename(self, output_dir, group_name):
+        safe_group = self._safe_node_name(group_name)
+        base_dir = (output_dir or "$HIP/hair_abc").rstrip("/\\")
+        return "{}/{}.abc".format(base_dir, safe_group)
+
+    def _hair_export_layout_position(self, reference_node, index, total_count, row):
+        try:
+            center = (total_count - 1) / 2.0 if total_count else 0.0
+            return reference_node.position() + hou.Vector2((index - center) * 3.0, -1.4 * (row + 1))
+        except Exception:
+            return hou.Vector2(index * 3.0, -1.4 * (row + 1))
+
+    def _abc_export_layout_position(self, index, total_count, row):
+        try:
+            center = (total_count - 1) / 2.0 if total_count else 0.0
+            return hou.Vector2((index - center) * 3.0, -1.4 * row)
+        except Exception:
+            return hou.Vector2(index * 3.0, -1.4 * row)
 
     def _leaf_only_object_paths(self, paths):
         normalized_paths = []
@@ -2015,6 +2844,7 @@ class NodeManager(object):
     def _configure_part_cloth_cache(self, part_name, node):
         if node is None:
             return False
+        self._ensure_role_info_for_file_paths()
         self._set_menu_parm_if_valid(node, "filemethod", "explicit")
         self._set_menu_parm_if_valid(node, "trange", "normal")
         self._set_scene_frame_range(node, ("f1", "f2", "f3"))
@@ -2023,12 +2853,18 @@ class NodeManager(object):
         self._set_node_parm_if_exists(
             node,
             "file",
-            "$HIP/cloth_cache/{}_clothout.$F4.bgeo.sc".format(safe_part)
+            "$HIP/cloth_cache/{}{}_clothout.$F4.bgeo.sc".format(
+                self._role_file_prefix_expression(),
+                safe_part
+            )
         )
         self._set_node_parm_if_exists(
             node,
             "basename",
-            "{}_clothout.$F4".format(safe_part)
+            "{}{}_clothout.$F4".format(
+                self._role_file_prefix_expression(),
+                safe_part
+            )
         )
         return True
 
@@ -2101,6 +2937,37 @@ class NodeManager(object):
             return node.parm(parm_name)
         return node.parm(parm_name)
 
+    def _ensure_float_ramp_parm(self, node, parm_name, label=None):
+        if node is None or hou is None:
+            return None
+        parm_tuple = node.parmTuple(parm_name)
+        created = False
+        if parm_tuple is None:
+            try:
+                template = hou.RampParmTemplate(
+                    parm_name,
+                    label or parm_name,
+                    hou.rampParmType.Float,
+                    2,
+                    hou.rampBasis.Linear
+                )
+                node.addSpareParmTuple(template)
+                created = True
+            except Exception:
+                parm_tuple = node.parmTuple(parm_name)
+        parm_tuple = node.parmTuple(parm_name)
+        if parm_tuple is not None and created:
+            try:
+                ramp = hou.Ramp(
+                    (hou.rampBasis.Linear, hou.rampBasis.Linear),
+                    (0.0, 1.0),
+                    (1.0, 0.0)
+                )
+                parm_tuple.set((ramp,))
+            except Exception:
+                pass
+        return parm_tuple
+
     def _set_node_parm_expression_if_exists(self, node, parm_name, expression):
         parm = node.parm(parm_name) if node is not None else None
         if parm is None:
@@ -2138,6 +3005,20 @@ class NodeManager(object):
             return True
         except Exception:
             return False
+
+    def _set_vellum_stiffness_exp(self, node, parm_name, value):
+        parm = node.parm(parm_name) if node is not None else None
+        if parm is None:
+            return False
+        exponent = value
+        try:
+            numeric = float(value)
+            if numeric > 0:
+                import math
+                exponent = int(round(math.log10(numeric)))
+        except Exception:
+            pass
+        return self._set_menu_parm_if_valid(node, parm_name, str(exponent))
 
     def _apply_flow_node_enabled(self, part_name, key, node):
         enabled = self.part_flow_node_enabled(part_name, key)
@@ -2811,7 +3692,55 @@ class NodeManager(object):
             part_data.setdefault("attribute_wrangle_group_parm", "group")
             part_data.setdefault("attribute_paint_name_parm", "attribname1")
             part_data.setdefault("flow", {})
+            self._sync_part_flow_state_from_nodes(part_name, part_data)
         return parts
+
+    def _sync_part_flow_state_from_nodes(self, part_name, part_data):
+        """Import editable node-flow state from existing Houdini nodes.
+
+        Scene restore should treat artist-edited node state as authoritative.
+        The tool will still normalize fixed wiring and fixed parameters during
+        Build/Update, but UI-facing switches and scalar controls are read back
+        here so opening the panel does not silently fall back to defaults.
+        """
+        flow = part_data.setdefault("flow", {})
+        for key in (
+                "cloth_cache",
+                "vellumconstraint_attach",
+                "vellumconstraint_pin"):
+            node = self.get_node(part_data.get(key, ""))
+            if node is None:
+                continue
+            try:
+                enabled = not node.isBypassed()
+            except Exception:
+                continue
+            flow.setdefault(key, {})["enabled"] = bool(enabled)
+
+        wrangle = self.get_node(part_data.get("attribute_wrangle", ""))
+        if wrangle is not None:
+            wrangle_flow = flow.setdefault("attribute_wrangle", {})
+            for parm_name in ("discol_external", "discol_self"):
+                parm = wrangle.parm(parm_name)
+                if parm is None:
+                    continue
+                try:
+                    wrangle_flow[parm_name] = int(bool(parm.eval()))
+                except Exception:
+                    pass
+
+        vlp_trans = self.get_node(part_data.get("vlp_trans", ""))
+        if vlp_trans is not None:
+            parm = vlp_trans.parm("mult")
+            if parm is not None:
+                try:
+                    value = float(parm.eval())
+                    flow.setdefault("vlp_trans", {})["mult"] = value
+                    self.node_config.setdefault("flow", {}).setdefault(
+                        "vlp_trans", {}
+                    )["mult"] = value
+                except Exception:
+                    pass
 
     def save_tool_state_to_scene(self, state):
         # Persist only on an existing scene node.  Saving interaction state is
@@ -3101,6 +4030,15 @@ class NodeManager(object):
         )
         if warp is None:
             return {"created": False}
+        self._layout_warp_pair_nodes(
+            part_name,
+            index,
+            output_input,
+            dynamic_input,
+            target_blast,
+            dynamic_blast,
+            warp,
+        )
         return {
             "created": True,
             "part": pair.get("part", ""),
@@ -3112,6 +4050,26 @@ class NodeManager(object):
             "vlp_warp": warp.path(),
             "pointdeform": warp.path(),
         }
+
+    def _layout_warp_pair_nodes(
+            self, part_name, pair_index, output_input, dynamic_input,
+            output_blast, dynamic_blast, warp):
+        if hou is None:
+            return
+        try:
+            part_names = sorted(self.node_config.get("parts", {}) or {})
+            part_index = part_names.index(part_name) if part_name in part_names else len(part_names)
+            part_center = (len(part_names) - 1) / 2.0 if part_names else 0.0
+            pair_spacing = 3.2
+            part_spacing = 5.2
+            x_offset = (part_index - part_center) * part_spacing + pair_index * pair_spacing
+            reference = output_input or dynamic_input or output_blast
+            base = reference.position()
+            output_blast.setPosition(base + hou.Vector2(x_offset, -1.4))
+            dynamic_blast.setPosition(base + hou.Vector2(x_offset, -3.0))
+            warp.setPosition(base + hou.Vector2(x_offset, -4.6))
+        except Exception:
+            return
 
     def _part_network_parent(self):
         root = self.get_node(self.get_cloth_parts_root_path())
@@ -3949,7 +4907,9 @@ class NodeManager(object):
             self._safe_pdg_attribute_name(part_name)
         )
 
-    def _configure_ropfetch_for_rop(self, fetch, rop_node):
+    def _configure_ropfetch_for_rop(
+            self, fetch, rop_node, cache_mode=None, single_task=None,
+            frame_options=None):
         if fetch is None or rop_node is None:
             return False
         roppath_parm = fetch.parm("roppath")
@@ -3958,10 +4918,24 @@ class NodeManager(object):
         frame_generation_parm = fetch.parm("framegeneration")
         if frame_generation_parm is not None:
             frame_generation_parm.set(3)
-        self._set_scene_frame_range(fetch, ("range1", "range2", "range3"))
+        self._set_node_frame_range(fetch, ("range1", "range2", "range3"), frame_options)
         cook_type_parm = fetch.parm("pdg_cooktype")
         if cook_type_parm is not None:
             cook_type_parm.set(1)
+        cache_mode_parm = fetch.parm("pdg_cachemode")
+        if cache_mode_parm is not None and cache_mode:
+            if cache_mode == "writefiles":
+                cache_mode_parm.set(2)
+            elif cache_mode == "readfiles":
+                cache_mode_parm.set(1)
+            else:
+                try:
+                    cache_mode_parm.set(cache_mode)
+                except Exception:
+                    pass
+        single_task_parm = fetch.parm("singletask")
+        if single_task_parm is not None and single_task is not None:
+            single_task_parm.set(1 if single_task else 0)
         return True
 
     def _set_top_node_input(self, node, upstream, input_index=0):
@@ -4435,6 +5409,22 @@ class NodeManager(object):
             preview_rop.parm("res2").set(int(height))
 
     def _set_scene_frame_range(self, node, parm_names):
+        self._set_node_frame_range(node, parm_names, None)
+
+    def _normalized_frame_options(self, options=None):
+        options = dict(options or {})
+        def value(name, default):
+            try:
+                return int(options.get(name, default))
+            except Exception:
+                return default
+        return {
+            "frame_start": value("frame_start", 1),
+            "frame_end": value("frame_end", 100),
+            "frame_step": max(1, value("frame_step", 1)),
+        }
+
+    def _set_node_frame_range(self, node, parm_names, frame_options=None):
         if node is None:
             return
         if node.parm("trange") is not None:
@@ -4442,6 +5432,22 @@ class NodeManager(object):
                 node.parm("trange").set(1)
             except hou.PermissionError:
                 pass
+        if frame_options:
+            frame_options = self._normalized_frame_options(frame_options)
+            values = (
+                frame_options["frame_start"],
+                frame_options["frame_end"],
+                frame_options["frame_step"],
+            )
+            for parm_name, value in zip(parm_names, values):
+                parm = node.parm(parm_name)
+                if parm is not None:
+                    try:
+                        parm.deleteAllKeyframes()
+                        parm.set(value)
+                    except hou.PermissionError:
+                        pass
+            return
         for parm_name, expression in (
             (parm_names[0], "$FSTART"),
             (parm_names[1], "$FEND"),

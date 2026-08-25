@@ -1,0 +1,533 @@
+{
+  "version": 1,
+  "zones": [
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_arm_des_outputGrp",
+      "image_aspect_ratio": 1.0058479532163742,
+      "image_path": "assets/cloth_graphics/hair_LE_arm_des_outputGrp_1785665045038.png",
+      "label": "LE_arm_des_outputGrp",
+      "part": "LE_arm_des_outputGrp",
+      "rect": [
+        0.05755633528265108,
+        0.09290000000000001,
+        0.11822066276803118,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_bozi_A_des_outputGrp",
+      "image_aspect_ratio": 0.889348500517063,
+      "image_path": "assets/cloth_graphics/hair_LE_bozi_A_des_outputGrp_1785665048453.png",
+      "label": "LE_bozi_A_des_outputGrp",
+      "part": "LE_bozi_A_des_outputGrp",
+      "rect": [
+        0.21773595311961397,
+        0.09290000000000001,
+        0.10452809376077214,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_head_B_des_outputGrp",
+      "image_aspect_ratio": 1.0475030450669915,
+      "image_path": "assets/cloth_graphics/hair_LE_head_B_des_outputGrp_1785665051632.png",
+      "label": "LE_head_B_des_outputGrp",
+      "part": "LE_head_B_des_outputGrp",
+      "rect": [
+        0.36177507105156315,
+        0.09290000000000001,
+        0.12311652456354041,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_head_binjiao_B_des_outputGrp",
+      "image_aspect_ratio": 1.3292117465224111,
+      "image_path": "assets/cloth_graphics/hair_LE_head_binjiao_B_des_outputGrp_1785665054820.png",
+      "label": "LE_head_binjiao_B_des_outputGrp",
+      "part": "LE_head_binjiao_B_des_outputGrp",
+      "rect": [
+        0.5138000000000001,
+        0.10437046511627907,
+        0.12573333333333334,
+        0.0945924031007752
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_head_binjiao_C_des_outputGrp",
+      "image_aspect_ratio": 1.1796982167352539,
+      "image_path": "assets/cloth_graphics/hair_LE_head_binjiao_C_des_outputGrp_1785665058260.png",
+      "label": "LE_head_binjiao_C_des_outputGrp",
+      "part": "LE_head_binjiao_C_des_outputGrp",
+      "rect": [
+        0.6671333333333335,
+        0.09837620155038761,
+        0.12573333333333334,
+        0.10658093023255813
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_head_binjiao_des_outputGrp",
+      "image_aspect_ratio": 1.0424242424242425,
+      "image_path": "assets/cloth_graphics/hair_LE_head_binjiao_des_outputGrp_1785665061507.png",
+      "label": "LE_head_binjiao_des_outputGrp",
+      "part": "LE_head_binjiao_des_outputGrp",
+      "rect": [
+        0.8220735353535354,
+        0.09290000000000001,
+        0.12251959595959597,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_head_des_outputGrp",
+      "image_aspect_ratio": 0.9673790776152981,
+      "image_path": "assets/cloth_graphics/hair_LE_head_des_outputGrp_1785665065662.png",
+      "label": "LE_head_des_outputGrp",
+      "part": "LE_head_des_outputGrp",
+      "rect": [
+        0.05981702287214099,
+        0.23623333333333332,
+        0.11369928758905137,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_head_difa_des_outputGrp",
+      "image_aspect_ratio": 0.9662921348314607,
+      "image_path": "assets/cloth_graphics/hair_LE_head_difa_des_outputGrp_1785665069969.png",
+      "label": "LE_head_difa_des_outputGrp",
+      "part": "LE_head_difa_des_outputGrp",
+      "rect": [
+        0.21321423220973784,
+        0.23623333333333332,
+        0.11357153558052435,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_head_duan_des_outputGrp",
+      "image_aspect_ratio": 0.889348500517063,
+      "image_path": "assets/cloth_graphics/hair_LE_head_duan_des_outputGrp_1785665074073.png",
+      "label": "LE_head_duan_des_outputGrp",
+      "part": "LE_head_duan_des_outputGrp",
+      "rect": [
+        0.3710692864529473,
+        0.23623333333333332,
+        0.10452809376077214,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_head_hou_B_des_outputGrp",
+      "image_aspect_ratio": 0.9357997823721437,
+      "image_path": "assets/cloth_graphics/hair_LE_head_hou_B_des_outputGrp_1785665078153.png",
+      "label": "LE_head_hou_B_des_outputGrp",
+      "part": "LE_head_hou_B_des_outputGrp",
+      "rect": [
+        0.5216728327892638,
+        0.23623333333333332,
+        0.10998766775480595,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_head_hou_des_outputGrp",
+      "image_aspect_ratio": 0.889348500517063,
+      "image_path": "assets/cloth_graphics/hair_LE_head_hou_des_outputGrp_1785665082072.png",
+      "label": "LE_head_hou_des_outputGrp",
+      "part": "LE_head_hou_des_outputGrp",
+      "rect": [
+        0.677735953119614,
+        0.23623333333333332,
+        0.10452809376077214,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_head_huzi_B_des_outputGrp",
+      "image_aspect_ratio": 1.0844892812105926,
+      "image_path": "assets/cloth_graphics/hair_LE_head_huzi_B_des_outputGrp_1785665085289.png",
+      "label": "LE_head_huzi_B_des_outputGrp",
+      "part": "LE_head_huzi_B_des_outputGrp",
+      "rect": [
+        0.8204666666666668,
+        0.23703108527131783,
+        0.12573333333333334,
+        0.11593782945736435
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_head_huzi_B_hou_des_outputGrp",
+      "image_aspect_ratio": 1.1481975967957276,
+      "image_path": "assets/cloth_graphics/hair_LE_head_huzi_B_hou_des_outputGrp_1785665089042.png",
+      "label": "LE_head_huzi_B_hou_des_outputGrp",
+      "part": "LE_head_huzi_B_hou_des_outputGrp",
+      "rect": [
+        0.05380000000000001,
+        0.3835808527131783,
+        0.12573333333333334,
+        0.10950496124031008
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_head_huzi_B_long_des_outputGrp",
+      "image_aspect_ratio": 1.036144578313253,
+      "image_path": "assets/cloth_graphics/hair_LE_head_huzi_B_long_des_outputGrp_1785665093031.png",
+      "label": "LE_head_huzi_B_long_des_outputGrp",
+      "part": "LE_head_huzi_B_long_des_outputGrp",
+      "rect": [
+        0.2091092369477912,
+        0.3795666666666667,
+        0.12178152610441767,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_head_huzi_C_des_outputGrp",
+      "image_aspect_ratio": 1.178082191780822,
+      "image_path": "assets/cloth_graphics/hair_LE_head_huzi_C_des_outputGrp_1785665096218.png",
+      "label": "LE_head_huzi_C_des_outputGrp",
+      "part": "LE_head_huzi_C_des_outputGrp",
+      "rect": [
+        0.3604666666666667,
+        0.3849697674418605,
+        0.12573333333333334,
+        0.10672713178294574
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_head_huzi_C_hou_des_outputGrp",
+      "image_aspect_ratio": 1.308980213089802,
+      "image_path": "assets/cloth_graphics/hair_LE_head_huzi_C_hou_des_outputGrp_1785665100263.png",
+      "label": "LE_head_huzi_C_hou_des_outputGrp",
+      "part": "LE_head_huzi_C_hou_des_outputGrp",
+      "rect": [
+        0.5138000000000001,
+        0.3903061240310078,
+        0.12573333333333334,
+        0.09605441860465116
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_head_huzi_C_short_des_outputGrp",
+      "image_aspect_ratio": 1.1330698287220027,
+      "image_path": "assets/cloth_graphics/hair_LE_head_huzi_C_short_des_outputGrp_1785665104275.png",
+      "label": "LE_head_huzi_C_short_des_outputGrp",
+      "part": "LE_head_huzi_C_short_des_outputGrp",
+      "rect": [
+        0.6671333333333335,
+        0.38284984496124036,
+        0.12573333333333334,
+        0.11096697674418604
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_head_suifa_des_outputGrp",
+      "image_aspect_ratio": 0.889348500517063,
+      "image_path": "assets/cloth_graphics/hair_LE_head_suifa_des_outputGrp_1785665108392.png",
+      "label": "LE_head_suifa_des_outputGrp",
+      "part": "LE_head_suifa_des_outputGrp",
+      "rect": [
+        0.8310692864529473,
+        0.3795666666666667,
+        0.10452809376077214,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_jiao_fur_A_2_des_outputGrp",
+      "image_aspect_ratio": 1.036144578313253,
+      "image_path": "assets/cloth_graphics/hair_LE_jiao_fur_A_2_des_outputGrp_1785665112673.png",
+      "label": "LE_jiao_fur_A_2_des_outputGrp",
+      "part": "LE_jiao_fur_A_2_des_outputGrp",
+      "rect": [
+        0.05577590361445784,
+        0.5229,
+        0.12178152610441767,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_jiemao_des_outputGrp",
+      "image_aspect_ratio": 1.4006514657980456,
+      "image_path": "assets/cloth_graphics/hair_LE_jiemao_des_outputGrp_1785665116726.png",
+      "label": "LE_jiemao_des_outputGrp",
+      "part": "LE_jiemao_des_outputGrp",
+      "rect": [
+        0.20713333333333336,
+        0.5367827906976744,
+        0.12573333333333334,
+        0.0897677519379845
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_legs_2_des_outputGrp",
+      "image_aspect_ratio": 0.889348500517063,
+      "image_path": "assets/cloth_graphics/hair_LE_legs_2_des_outputGrp_1785665120227.png",
+      "label": "LE_legs_2_des_outputGrp",
+      "part": "LE_legs_2_des_outputGrp",
+      "rect": [
+        0.3710692864529473,
+        0.5229,
+        0.10452809376077214,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_shou_C_des_outputGrp",
+      "image_aspect_ratio": 1.2146892655367232,
+      "image_path": "assets/cloth_graphics/hair_LE_shou_C_des_outputGrp_1785665124400.png",
+      "label": "LE_shou_C_des_outputGrp",
+      "part": "LE_shou_C_des_outputGrp",
+      "rect": [
+        0.5138000000000001,
+        0.5299113178294573,
+        0.12573333333333334,
+        0.1035106976744186
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_shou_D_des_outputGrp",
+      "image_aspect_ratio": 1.4191419141914192,
+      "image_path": "assets/cloth_graphics/hair_LE_shou_D_des_outputGrp_1785665127745.png",
+      "label": "LE_shou_D_des_outputGrp",
+      "part": "LE_shou_D_des_outputGrp",
+      "rect": [
+        0.6671333333333335,
+        0.5373675968992249,
+        0.12573333333333334,
+        0.08859813953488371
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_tui_fur_C2_des_outputGrp",
+      "image_aspect_ratio": 0.889348500517063,
+      "image_path": "assets/cloth_graphics/hair_LE_tui_fur_C2_des_outputGrp_1785665131821.png",
+      "label": "LE_tui_fur_C2_des_outputGrp",
+      "part": "LE_tui_fur_C2_des_outputGrp",
+      "rect": [
+        0.8310692864529473,
+        0.5229,
+        0.10452809376077214,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_xiongkou_A_des_outputGrp",
+      "image_aspect_ratio": 1.0058479532163742,
+      "image_path": "assets/cloth_graphics/hair_LE_xiongkou_A_des_outputGrp_1785665135960.png",
+      "label": "LE_xiongkou_A_des_outputGrp",
+      "part": "LE_xiongkou_A_des_outputGrp",
+      "rect": [
+        0.05755633528265108,
+        0.6662333333333333,
+        0.11822066276803118,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_yifu_cejia_B_des_outputGrp",
+      "image_aspect_ratio": 0.889348500517063,
+      "image_path": "assets/cloth_graphics/hair_LE_yifu_cejia_B_des_outputGrp_1785665141195.png",
+      "label": "LE_yifu_cejia_B_des_outputGrp",
+      "part": "LE_yifu_cejia_B_des_outputGrp",
+      "rect": [
+        0.21773595311961397,
+        0.6662333333333333,
+        0.10452809376077214,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_yifu_houjia_B_des_outputGrp",
+      "image_aspect_ratio": 0.889348500517063,
+      "image_path": "assets/cloth_graphics/hair_LE_yifu_houjia_B_des_outputGrp_1785665145211.png",
+      "label": "LE_yifu_houjia_B_des_outputGrp",
+      "part": "LE_yifu_houjia_B_des_outputGrp",
+      "rect": [
+        0.3710692864529473,
+        0.6662333333333333,
+        0.10452809376077214,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_yifu_hupi_B_des_outputGrp",
+      "image_aspect_ratio": 0.889348500517063,
+      "image_path": "assets/cloth_graphics/hair_LE_yifu_hupi_B_des_outputGrp_1785665149481.png",
+      "label": "LE_yifu_hupi_B_des_outputGrp",
+      "part": "LE_yifu_hupi_B_des_outputGrp",
+      "rect": [
+        0.5244026197862807,
+        0.6662333333333333,
+        0.10452809376077214,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_yifu_hupi_C_des_outputGrp",
+      "image_aspect_ratio": 0.889348500517063,
+      "image_path": "assets/cloth_graphics/hair_LE_yifu_hupi_C_des_outputGrp_1785665153676.png",
+      "label": "LE_yifu_hupi_C_des_outputGrp",
+      "part": "LE_yifu_hupi_C_des_outputGrp",
+      "rect": [
+        0.677735953119614,
+        0.6662333333333333,
+        0.10452809376077214,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_yifu_jiantun_F_des_outputGrp",
+      "image_aspect_ratio": 1.1878453038674033,
+      "image_path": "assets/cloth_graphics/hair_LE_yifu_jiantun_F_des_outputGrp_1785665157802.png",
+      "label": "LE_yifu_jiantun_F_des_outputGrp",
+      "part": "LE_yifu_jiantun_F_des_outputGrp",
+      "rect": [
+        0.8204666666666668,
+        0.6720750387596899,
+        0.12573333333333334,
+        0.10584992248062015
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_yifu_tou_B_des_outputGrp",
+      "image_aspect_ratio": 0.9652076318742986,
+      "image_path": "assets/cloth_graphics/hair_LE_yifu_tou_B_des_outputGrp_1785665161924.png",
+      "label": "LE_yifu_tou_B_des_outputGrp",
+      "part": "LE_yifu_tou_B_des_outputGrp",
+      "rect": [
+        0.05994463150018706,
+        0.8095666666666667,
+        0.11344407033295924,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_yifu_tou_C_des_outputGrp",
+      "image_aspect_ratio": 1.0526315789473684,
+      "image_path": "assets/cloth_graphics/hair_LE_yifu_tou_C_des_outputGrp_1785665166106.png",
+      "label": "LE_yifu_tou_C_des_outputGrp",
+      "part": "LE_yifu_tou_C_des_outputGrp",
+      "rect": [
+        0.20814035087719301,
+        0.8095666666666667,
+        0.12371929824561403,
+        0.11753333333333334
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_hair_LE_yifu_tou_D_des_outputGrp",
+      "image_aspect_ratio": 1.0927573062261753,
+      "image_path": "assets/cloth_graphics/hair_LE_yifu_tou_D_des_outputGrp_1785665170143.png",
+      "label": "LE_yifu_tou_D_des_outputGrp",
+      "part": "LE_yifu_tou_D_des_outputGrp",
+      "rect": [
+        0.3604666666666667,
+        0.8108030232558139,
+        0.12573333333333334,
+        0.11506062015503876
+      ],
+      "shape": "image"
+    }
+  ]
+}

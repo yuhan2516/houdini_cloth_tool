@@ -262,16 +262,7 @@ class ClothPartMapWidget(QtWidgets.QWidget):
             return zone["rect"].contains(point)
         pixmap = QtGui.QPixmap(_resolve_graphic_image_path(zone.get("image_path")))
         target_rect = self._image_target_rect(zone["rect"], pixmap, zone.get("image_aspect_ratio"))
-        if pixmap.isNull() or not target_rect.contains(point):
-            return False
-        image = pixmap.toImage()
-        if not self._image_has_useful_alpha(image):
-            return True
-        x_ratio = float(point.x() - target_rect.x()) / max(1, target_rect.width())
-        y_ratio = float(point.y() - target_rect.y()) / max(1, target_rect.height())
-        image_x = max(0, min(image.width() - 1, int(x_ratio * image.width())))
-        image_y = max(0, min(image.height() - 1, int(y_ratio * image.height())))
-        return QtGui.qAlpha(image.pixel(image_x, image_y)) > 16
+        return not pixmap.isNull() and target_rect.contains(point)
 
     def _image_has_useful_alpha(self, image):
         if image.isNull() or not image.hasAlphaChannel():
@@ -423,6 +414,10 @@ class NodeFlowMapWidget(QtWidgets.QWidget):
 
     def set_node_status(self, node_status):
         self.node_status = dict(node_status or {})
+        self.update()
+
+    def set_steps(self, steps):
+        self._steps = list(steps or [])
         self.update()
 
     def paintEvent(self, event):
@@ -1453,16 +1448,20 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.node_config = config.load_json(config.config_path("node_paths.json"), {})
         self._apply_layout_window_defaults()
         self.vellum_config = config.load_json(config.config_path("vellum_params.json"), {})
-        self.cloth_graphic_config = config.load_json(
-            config.config_path("cloth_graphic_layout.json"),
-            {}
-        )
+        self.node_manager = NodeManager(self.node_config)
+        self.cloth_graphic_config = self._load_graphic_layout_config("cloth")
         self.cloth_graphic_zones = self.cloth_graphic_config.get(
             "zones",
             ClothPartMapWidget.default_layout_zones()
         )
         self.cloth_graphic_zones = _portable_graphic_zones(self.cloth_graphic_zones)
+        self.hair_graphic_config = self._load_graphic_layout_config("hair")
+        self.hair_graphic_zones = self.hair_graphic_config.get("zones", [])
+        self.hair_graphic_zones = _portable_graphic_zones(self.hair_graphic_zones)
         self.cloth_graphic_panel = None
+        self.hair_graphic_panel = None
+        self.active_hair_group = self.node_config.get("active_hair_group", "")
+        self._refreshing_hair_group_combo = False
 
         self.data = ClothAssetData()
         self.data.cloth_parts = {
@@ -1481,7 +1480,6 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             if part_path and part_path not in self.data.output_match_auto_disabled_parts:
                 self.data.output_match_auto_disabled_parts.append(part_path)
 
-        self.node_manager = NodeManager(self.node_config)
         self.node_manager.set_output_match_rules(self.rules.get("output_match_rules", {}))
         self.node_manager.set_output_match_manual(
             self.data.output_match_overrides,
@@ -1568,6 +1566,13 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         parameter_layout.addWidget(self._build_native_param_group(), 1)
         self.workflow_tabs.addTab(parameter_page, "2. Cloth Parameters")
 
+        hair_page = QtWidgets.QWidget()
+        hair_layout = QtWidgets.QVBoxLayout(hair_page)
+        hair_layout.addWidget(self._build_hair_setup_group())
+        hair_layout.addWidget(self._build_hair_export_group())
+        hair_layout.addWidget(self._build_hair_control_group(), 1)
+        self.workflow_tabs.addTab(hair_page, "3. Hair")
+
         version_page = QtWidgets.QWidget()
         version_layout = QtWidgets.QVBoxLayout(version_page)
         version_splitter = QtWidgets.QSplitter(QtCore.Qt.Vertical)
@@ -1576,7 +1581,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         version_splitter.addWidget(self._build_preview_group())
         version_splitter.setSizes([480, 300])
         version_layout.addWidget(version_splitter)
-        self.workflow_tabs.addTab(version_page, "3. Versions / Preview")
+        self.workflow_tabs.addTab(version_page, "4. Versions / Preview")
 
         main_layout.addWidget(self.workflow_tabs, 1)
 
@@ -1611,12 +1616,40 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.btn_bind_scene_nodes.setToolTip(
             "Write stable Cloth Tool role markers to the configured entry nodes in this HIP."
         )
+        self.btn_adopt_existing_scene = QtWidgets.QPushButton("Adopt Existing")
+        self.btn_adopt_existing_scene.setToolTip(
+            "Use existing /obj/<old_role> scene nodes as the current tool entry paths without creating nodes."
+        )
         self.btn_auto_locate_scene_nodes = QtWidgets.QPushButton("Auto Locate")
         self.btn_auto_locate_scene_nodes.setToolTip(
             "Restore configured entry-node paths from Cloth Tool role markers in this HIP."
         )
         self.btn_config_nodes = QtWidgets.QPushButton("Configure Nodes")
         self.btn_validate_nodes = QtWidgets.QPushButton("Validate Nodes")
+        self.abc_status_label = QtWidgets.QLabel("No ABC parsed yet.")
+        self.abc_status_label.setWordWrap(True)
+        self.abc_status_label.setStyleSheet("QLabel { color: #bbbbbb; }")
+
+        layout.addWidget(QtWidgets.QLabel("Role"), 0, 0)
+        layout.addWidget(self.scene_role_edit, 0, 1, 1, 2)
+        layout.addWidget(self.btn_apply_scene_role, 0, 3)
+        layout.setColumnStretch(4, 1)
+        layout.addWidget(self.abc_path_edit, 1, 0, 1, 5)
+        layout.addWidget(self.btn_browse_abc, 1, 5)
+        layout.addWidget(self.btn_load_abc, 1, 6)
+        layout.addWidget(self.btn_refresh_groups, 2, 0)
+        layout.addWidget(self.auto_classify_chk, 2, 1)
+        layout.addWidget(self.btn_adopt_existing_scene, 2, 3)
+        layout.addWidget(self.btn_bind_scene_nodes, 2, 4)
+        layout.addWidget(self.btn_auto_locate_scene_nodes, 2, 5)
+        layout.addWidget(self.btn_config_nodes, 2, 6)
+        layout.addWidget(self.btn_validate_nodes, 2, 7)
+        layout.addWidget(self.abc_status_label, 3, 0, 1, 8)
+        return group
+
+    def _build_hair_setup_group(self):
+        group = QtWidgets.QGroupBox("Hair ABC / Groups")
+        layout = QtWidgets.QGridLayout(group)
         self.btn_build_hair_groups = QtWidgets.QPushButton("Build Hair Groups")
         self.hair_separate_abc_chk = QtWidgets.QCheckBox("Separate Hair ABC")
         self.hair_separate_abc_chk.setChecked(
@@ -1633,31 +1666,72 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         hair_level = self.node_config.get("hair_group_level", "parent")
         hair_level_index = self.hair_group_level_combo.findData(hair_level)
         self.hair_group_level_combo.setCurrentIndex(hair_level_index if hair_level_index >= 0 else 0)
-        self._update_hair_abc_controls()
-        self.abc_status_label = QtWidgets.QLabel("No ABC parsed yet.")
-        self.abc_status_label.setWordWrap(True)
-        self.abc_status_label.setStyleSheet("QLabel { color: #bbbbbb; }")
+        self.hair_status_label = QtWidgets.QLabel("No hair groups built yet.")
+        self.hair_status_label.setWordWrap(True)
+        self.hair_status_label.setStyleSheet("QLabel { color: #bbbbbb; }")
 
-        layout.addWidget(QtWidgets.QLabel("Role"), 0, 0)
-        layout.addWidget(self.scene_role_edit, 0, 1, 1, 2)
-        layout.addWidget(self.btn_apply_scene_role, 0, 3)
-        layout.setColumnStretch(4, 1)
-        layout.addWidget(self.abc_path_edit, 1, 0, 1, 5)
-        layout.addWidget(self.btn_browse_abc, 1, 5)
-        layout.addWidget(self.btn_load_abc, 1, 6)
-        layout.addWidget(self.btn_refresh_groups, 2, 0)
-        layout.addWidget(self.auto_classify_chk, 2, 1)
-        layout.addWidget(self.btn_build_hair_groups, 2, 2)
-        layout.addWidget(self.btn_bind_scene_nodes, 2, 4)
-        layout.addWidget(self.btn_auto_locate_scene_nodes, 2, 5)
-        layout.addWidget(self.btn_config_nodes, 2, 6)
-        layout.addWidget(self.btn_validate_nodes, 2, 7)
-        layout.addWidget(self.hair_separate_abc_chk, 3, 0)
-        layout.addWidget(self.hair_abc_path_edit, 3, 1, 1, 2)
-        layout.addWidget(self.btn_browse_hair_abc, 3, 3)
-        layout.addWidget(self.btn_pick_hair_paths, 3, 4)
-        layout.addWidget(self.hair_group_level_combo, 3, 5)
-        layout.addWidget(self.abc_status_label, 4, 0, 1, 8)
+        layout.addWidget(self.hair_separate_abc_chk, 0, 0)
+        layout.addWidget(self.hair_abc_path_edit, 0, 1, 1, 3)
+        layout.addWidget(self.btn_browse_hair_abc, 0, 4)
+        layout.addWidget(self.btn_pick_hair_paths, 0, 5)
+        layout.addWidget(QtWidgets.QLabel("Group Rule"), 1, 0)
+        layout.addWidget(self.hair_group_level_combo, 1, 1)
+        layout.addWidget(self.btn_build_hair_groups, 1, 2)
+        layout.addWidget(self.hair_status_label, 2, 0, 1, 6)
+        self._update_hair_abc_controls()
+        return group
+
+    def _build_hair_export_group(self):
+        group = QtWidgets.QGroupBox("Hair ABC Export")
+        layout = QtWidgets.QGridLayout(group)
+        hair_cfg = self.node_config.get("hair", {}) or {}
+
+        self.hair_export_mode_combo = QtWidgets.QComboBox()
+        self.hair_export_mode_combo.addItem("Split By Hair Group", "split")
+        self.hair_export_mode_combo.addItem("Direct Sim Output", "direct")
+        mode = hair_cfg.get("abc_export_mode", "split")
+        mode_index = self.hair_export_mode_combo.findData(mode)
+        self.hair_export_mode_combo.setCurrentIndex(mode_index if mode_index >= 0 else 0)
+
+        self.hair_export_dir_edit = QtWidgets.QLineEdit()
+        self.hair_export_dir_edit.setText(hair_cfg.get("abc_output_dir", "$HIP/hair_abc"))
+        self.btn_browse_hair_export_dir = QtWidgets.QPushButton("Browse Dir")
+
+        frame_cfg = hair_cfg.get("abc_frame_range", {}) or {}
+        default_start, default_end = self._scene_frame_range()
+        self.hair_export_frame_start_spin = QtWidgets.QSpinBox()
+        self.hair_export_frame_start_spin.setRange(-100000, 100000)
+        self.hair_export_frame_start_spin.setValue(int(frame_cfg.get("frame_start", default_start)))
+        self.hair_export_frame_end_spin = QtWidgets.QSpinBox()
+        self.hair_export_frame_end_spin.setRange(-100000, 100000)
+        self.hair_export_frame_end_spin.setValue(int(frame_cfg.get("frame_end", default_end)))
+        self.hair_export_frame_step_spin = QtWidgets.QSpinBox()
+        self.hair_export_frame_step_spin.setRange(1, 1000)
+        self.hair_export_frame_step_spin.setValue(int(frame_cfg.get("frame_step", 1)))
+
+        frame_layout = QtWidgets.QHBoxLayout()
+        frame_layout.addWidget(self.hair_export_frame_start_spin)
+        frame_layout.addWidget(QtWidgets.QLabel("to"))
+        frame_layout.addWidget(self.hair_export_frame_end_spin)
+        frame_layout.addWidget(QtWidgets.QLabel("step"))
+        frame_layout.addWidget(self.hair_export_frame_step_spin)
+
+        self.btn_build_hair_abc_export = QtWidgets.QPushButton("Build ABC Export Nodes")
+        self.btn_build_hair_abc_top = QtWidgets.QPushButton("Build ABC TOP Fetches")
+        self.hair_export_status_label = QtWidgets.QLabel("Build export nodes after sim_out_hair is available.")
+        self.hair_export_status_label.setWordWrap(True)
+        self.hair_export_status_label.setStyleSheet("QLabel { color: #bbbbbb; }")
+
+        layout.addWidget(QtWidgets.QLabel("Mode"), 0, 0)
+        layout.addWidget(self.hair_export_mode_combo, 0, 1)
+        layout.addWidget(QtWidgets.QLabel("Output Dir"), 0, 2)
+        layout.addWidget(self.hair_export_dir_edit, 0, 3, 1, 2)
+        layout.addWidget(self.btn_browse_hair_export_dir, 0, 5)
+        layout.addWidget(QtWidgets.QLabel("Frames"), 1, 0)
+        layout.addLayout(frame_layout, 1, 1, 1, 3)
+        layout.addWidget(self.btn_build_hair_abc_export, 1, 4)
+        layout.addWidget(self.btn_build_hair_abc_top, 1, 5)
+        layout.addWidget(self.hair_export_status_label, 2, 0, 1, 6)
         return group
 
     def _build_classification_layout(self):
@@ -2144,6 +2218,96 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         layout.addWidget(hint)
         return group
 
+    def _build_hair_control_group(self):
+        group = QtWidgets.QGroupBox("Hair Graphic Selector / Node Flow")
+        outer = QtWidgets.QVBoxLayout(group)
+
+        toolbar = QtWidgets.QHBoxLayout()
+        toolbar.addWidget(QtWidgets.QLabel("Active Hair Part"))
+        self.hair_group_combo = QtWidgets.QComboBox()
+        toolbar.addWidget(self.hair_group_combo, 1)
+        self.btn_refresh_hair_groups = QtWidgets.QPushButton("Refresh")
+        self.btn_generate_hair_graphics = QtWidgets.QPushButton("Generate Hair Graphics")
+        self.btn_customize_hair_graphic = QtWidgets.QPushButton("Customize Graphic...")
+        toolbar.addWidget(self.btn_refresh_hair_groups)
+        toolbar.addWidget(self.btn_generate_hair_graphics)
+        toolbar.addWidget(self.btn_customize_hair_graphic)
+        outer.addLayout(toolbar)
+
+        content = QtWidgets.QHBoxLayout()
+        self.hair_map = ClothPartMapWidget()
+        self.hair_map.setMinimumWidth(300)
+        self.hair_map.set_layout_zones(self.hair_graphic_zones)
+        content.addWidget(self.hair_map, 2)
+
+        flow_group = QtWidgets.QGroupBox("Hair Node Flow")
+        flow_layout = QtWidgets.QVBoxLayout(flow_group)
+        flow_toolbar = QtWidgets.QHBoxLayout()
+        self.hair_flow_part_label = QtWidgets.QLabel("Active Hair: —")
+        self.btn_ensure_hair_flow = QtWidgets.QPushButton("Build / Update Hair Flow")
+        flow_toolbar.addWidget(self.hair_flow_part_label, 1)
+        flow_toolbar.addWidget(self.btn_ensure_hair_flow)
+        flow_layout.addLayout(flow_toolbar)
+        self.hair_flow_map = NodeFlowMapWidget()
+        self.hair_flow_map.set_steps([
+            ("attribute_wrangle", "1", "Glue Wrangle", "curve glue ramp"),
+            ("vellum_hair", "2", "Vellum Hair", "hair constraints"),
+            ("vellum_pin", "3", "Vellum Pin", "soft pin by glue"),
+            ("vellumpack", "4", "Vellum Pack", "pack for solver"),
+        ])
+        flow_layout.addWidget(self.hair_flow_map)
+        self.hair_flow_status_label = QtWidgets.QLabel("Build hair groups to create/update nodes.")
+        self.hair_flow_status_label.setWordWrap(True)
+        self.hair_flow_status_label.setStyleSheet("QLabel { color: #bbbbbb; }")
+        flow_layout.addWidget(self.hair_flow_status_label)
+        content.addWidget(flow_group, 2)
+
+        parm_group = QtWidgets.QGroupBox("Vellum Hair Parameters")
+        parm_layout = QtWidgets.QFormLayout(parm_group)
+        self.hair_solve_enabled_chk = QtWidgets.QCheckBox("Create / Use Solve Nodes")
+        self.hair_solve_enabled_chk.setChecked(True)
+        self.hair_density_spin = self._make_scientific_spin(0.000003, 0.000001)
+        self.hair_thickness_spin = self._make_scientific_spin(0.0003, 0.0001)
+        self.hair_stretch_stiffness_spin = self._make_scientific_spin(1.0, 0.1)
+        self.hair_stretch_exp_spin = QtWidgets.QSpinBox()
+        self.hair_stretch_exp_spin.setRange(-10, 10)
+        self.hair_stretch_exp_spin.setValue(3)
+        self.hair_bend_stiffness_spin = self._make_scientific_spin(5.0, 0.1)
+        self.hair_bend_exp_spin = QtWidgets.QSpinBox()
+        self.hair_bend_exp_spin.setRange(-10, 10)
+        self.hair_bend_exp_spin.setValue(-7)
+        self.hair_bend_damping_spin = self._make_scientific_spin(0.03, 0.01)
+        self.hair_pin_stretch_spin = self._make_scientific_spin(5.0, 0.1)
+        self.hair_pin_exp_spin = QtWidgets.QSpinBox()
+        self.hair_pin_exp_spin.setRange(-10, 10)
+        self.hair_pin_exp_spin.setValue(-3)
+        self.btn_apply_hair_params_all = QtWidgets.QPushButton("Apply Hair Params To All")
+        parm_layout.addRow(self.hair_solve_enabled_chk)
+        parm_layout.addRow("Density", self.hair_density_spin)
+        parm_layout.addRow("Thickness", self.hair_thickness_spin)
+        parm_layout.addRow("Stretch Stiffness", self.hair_stretch_stiffness_spin)
+        parm_layout.addRow("Stretch Exp", self.hair_stretch_exp_spin)
+        parm_layout.addRow("Bend Stiffness", self.hair_bend_stiffness_spin)
+        parm_layout.addRow("Bend Exp", self.hair_bend_exp_spin)
+        parm_layout.addRow("Bend Damping", self.hair_bend_damping_spin)
+        parm_layout.addRow("Pin Stretch", self.hair_pin_stretch_spin)
+        parm_layout.addRow("Pin Exp", self.hair_pin_exp_spin)
+        parm_layout.addRow(self.btn_apply_hair_params_all)
+        content.addWidget(parm_group, 2)
+        outer.addLayout(content, 1)
+
+        self._refresh_hair_group_combo()
+        self._refresh_hair_flow_controls()
+        return group
+
+    def _make_scientific_spin(self, value, step):
+        spin = QtWidgets.QDoubleSpinBox()
+        spin.setRange(-1000000000.0, 1000000000.0)
+        spin.setDecimals(8)
+        spin.setSingleStep(step)
+        spin.setValue(value)
+        return spin
+
     def _set_native_parm_node(self, node):
         """Track the active node without embedding Houdini's crash-prone widget."""
         node = self._validated_houdini_node(node)
@@ -2440,6 +2604,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.btn_refresh_groups.clicked.connect(self._on_refresh_groups)
         self.btn_apply_scene_role.clicked.connect(self._on_apply_scene_role)
         self.scene_role_edit.editingFinished.connect(self._on_scene_role_edit_finished)
+        self.btn_adopt_existing_scene.clicked.connect(self._on_adopt_existing_scene)
         self.btn_bind_scene_nodes.clicked.connect(self._on_bind_scene_nodes)
         self.btn_auto_locate_scene_nodes.clicked.connect(self._on_auto_locate_scene_nodes)
         self.btn_config_nodes.clicked.connect(self._on_config_nodes)
@@ -2449,6 +2614,29 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.btn_browse_hair_abc.clicked.connect(self._on_browse_hair_abc)
         self.btn_pick_hair_paths.clicked.connect(self._on_pick_hair_paths)
         self.hair_group_level_combo.currentIndexChanged.connect(self._on_hair_group_level_changed)
+        self.btn_browse_hair_export_dir.clicked.connect(self._on_browse_hair_export_dir)
+        self.btn_build_hair_abc_export.clicked.connect(self._on_build_hair_abc_export)
+        self.btn_build_hair_abc_top.clicked.connect(self._on_build_hair_abc_top)
+        self.btn_refresh_hair_groups.clicked.connect(self._refresh_hair_group_combo)
+        self.hair_group_combo.currentIndexChanged.connect(self._on_hair_group_combo_changed)
+        self.btn_ensure_hair_flow.clicked.connect(self._on_ensure_hair_flow)
+        self.hair_flow_map.nodeSelected.connect(self._on_hair_flow_graphic_selected)
+        self.hair_map.partSelected.connect(self._on_select_hair_group)
+        self.btn_generate_hair_graphics.clicked.connect(self._on_generate_graphics_from_hair_groups)
+        self.btn_customize_hair_graphic.clicked.connect(self._on_customize_hair_graphic)
+        self.hair_solve_enabled_chk.toggled.connect(self._on_hair_solve_enabled_toggled)
+        for widget in (
+                self.hair_density_spin,
+                self.hair_thickness_spin,
+                self.hair_stretch_stiffness_spin,
+                self.hair_stretch_exp_spin,
+                self.hair_bend_stiffness_spin,
+                self.hair_bend_exp_spin,
+                self.hair_bend_damping_spin,
+                self.hair_pin_stretch_spin,
+                self.hair_pin_exp_spin):
+            widget.valueChanged.connect(self._on_hair_parameter_changed)
+        self.btn_apply_hair_params_all.clicked.connect(self._on_apply_hair_params_to_all)
         self.abc_list.tree_widget.itemDoubleClicked.connect(self._on_abc_item_double_clicked)
         self.abc_list.tree_widget.itemSelectionChanged.connect(self._update_assignment_status)
         self.collision_list.list_widget.itemSelectionChanged.connect(self._update_assignment_status)
@@ -2756,6 +2944,114 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self._sync_cloth_graphic_widgets()
         self._log("Generated cloth graphic elements for {} part(s).".format(len(generated)))
 
+    def _on_generate_graphics_from_hair_groups(self):
+        groups = self.node_manager.hair_group_names()
+        if not groups:
+            self._log("No hair groups are available for graphic generation.")
+            return
+        reply = QtWidgets.QMessageBox.question(
+            self,
+            "Generate Hair Graphics",
+            "Capture viewport images for all hair groups and replace the current hair graphic layout?\n\n"
+            "Only generated image elements will remain.",
+            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No
+        )
+        if reply != QtWidgets.QMessageBox.Yes:
+            return
+        generated = []
+        self.hair_graphic_zones = []
+        for index, group_name in enumerate(groups):
+            display_path = self.node_manager.get_hair_flow_node_path(group_name, "null")
+            if not display_path or self.node_manager.get_node(display_path) is None:
+                self._log("Skipped hair graphic capture for {}: no null node.".format(group_name))
+                continue
+            self._frame_viewport_for_graphic_capture(display_path)
+            QtWidgets.QApplication.processEvents()
+            time.sleep(0.25)
+            pixmap = self._capture_houdini_viewport_pixmap_for_graphic()
+            if pixmap.isNull():
+                self._log("Skipped hair graphic capture for {}: viewport capture failed.".format(group_name))
+                continue
+            pixmap = self._remove_graphic_capture_hud(pixmap)
+            pixmap = self._trim_graphic_capture_pixmap(pixmap)
+            image_path = self._save_graphic_pixmap_for_layout(pixmap, "hair_{}".format(group_name))
+            if not image_path:
+                continue
+            aspect_ratio = float(pixmap.width()) / float(max(1, pixmap.height()))
+            rect = self._graphic_grid_rect(index, len(groups), aspect_ratio)
+            self.hair_graphic_zones.append({
+                "id": "auto_hair_{}".format(group_name),
+                "part": group_name,
+                "label": group_name,
+                "shape": "image",
+                "image_path": image_path,
+                "image_aspect_ratio": aspect_ratio,
+                "rect": rect,
+                "color": "#4a6073",
+                "auto_generated": True,
+            })
+            generated.append(group_name)
+        self._save_hair_graphic_layout()
+        self._sync_hair_graphic_widgets()
+        self._log("Generated hair graphic elements for {} group(s).".format(len(generated)))
+
+    def _on_browse_hair_export_dir(self):
+        path = QtWidgets.QFileDialog.getExistingDirectory(
+            self,
+            "Select Hair ABC Output Directory",
+            ""
+        )
+        if path:
+            self.hair_export_dir_edit.setText(path.replace("\\", "/"))
+
+    def _on_build_hair_abc_export(self):
+        self._sync_role_before_hair_operation()
+        options = self._current_hair_export_options()
+        try:
+            result = self.node_manager.ensure_hair_abc_export_nodes(
+                mode=options["mode"],
+                options=options
+            )
+        except Exception as error:
+            self._log("Unable to build Hair ABC export nodes: {}".format(error))
+            if hasattr(self, "hair_export_status_label"):
+                self.hair_export_status_label.setText("Hair ABC export build failed: {}".format(error))
+            return
+        self._sync_node_config_from_manager(save=True)
+        count = len(result.get("exports", {}))
+        if hasattr(self, "hair_export_status_label"):
+            self.hair_export_status_label.setText(
+                "Built Hair ABC export nodes: {} item(s), mode={}.".format(
+                    count,
+                    options["mode"]
+                )
+            )
+        self._log("Built Hair ABC export nodes for {} item(s).".format(count))
+
+    def _on_build_hair_abc_top(self):
+        self._sync_role_before_hair_operation()
+        options = self._current_hair_export_options()
+        try:
+            result = self.node_manager.ensure_hair_abc_top_nodes(
+                mode=options["mode"],
+                options=options
+            )
+        except Exception as error:
+            self._log("Unable to build Hair ABC TOP fetches: {}".format(error))
+            if hasattr(self, "hair_export_status_label"):
+                self.hair_export_status_label.setText("Hair ABC TOP build failed: {}".format(error))
+            return
+        self._sync_node_config_from_manager(save=True)
+        count = len(result.get("fetches", {}))
+        if hasattr(self, "hair_export_status_label"):
+            self.hair_export_status_label.setText(
+                "Built Hair ABC TOP fetches: {} item(s). TOP: {}".format(
+                    count,
+                    result.get("top_network", "")
+                )
+            )
+        self._log("Built Hair ABC TOP fetches for {} item(s).".format(count))
+
     def _capture_houdini_viewport_pixmap_for_graphic(self):
         dialog_helper = ClothGraphicEditorDialog([], [], self)
         try:
@@ -2968,10 +3264,15 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             resolved_path = _resolve_graphic_image_path(path)
             folder = os.path.dirname(resolved_path)
             ext = os.path.splitext(resolved_path)[1] or ".png"
+            role = self.node_manager.current_scene_role_name() if hasattr(self, "node_manager") else ""
+            role_prefix = re.sub(r"[^0-9a-zA-Z_]+", "_", role).strip("_")
+            safe_prefix = re.sub(r"[^0-9a-zA-Z_]+", "_", prefix).strip("_") or "part"
+            if role_prefix and not safe_prefix.startswith(role_prefix + "_"):
+                safe_prefix = "{}_{}".format(role_prefix, safe_prefix)
             target = os.path.join(
                 folder,
                 "{}_{}.png".format(
-                    re.sub(r"[^0-9a-zA-Z_]+", "_", prefix).strip("_") or "part",
+                    safe_prefix,
                     int(time.time() * 1000)
                 )
             ).replace("\\", "/")
@@ -3405,6 +3706,12 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
 
     def _apply_scene_tool_state(self, state):
         state_has_cloth_parts = "cloth_parts" in state
+        scene_role_name = state.get("scene_role_name", "")
+        if scene_role_name:
+            self.node_config["scene_role_name"] = scene_role_name
+            if state.get("role_info_node"):
+                self.node_config["role_info_node"] = state.get("role_info_node")
+            self.node_manager.node_config = self.node_config
         self.data.abc_path = state.get("abc_path", "")
         self.abc_path_edit.setText(self.data.abc_path)
         self.data.all_objects = list(state.get("all_objects", []))
@@ -3416,6 +3723,8 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             for part, paths in (state.get("cloth_parts", {}) or {}).items()
         }
         self.data.active_part = state.get("active_part", "") or self.data.active_part
+        self.active_hair_group = state.get("active_hair_group", "") or self.active_hair_group
+        self.node_config["active_hair_group"] = self.active_hair_group
         self.data.output_match_mode = state.get(
             "output_match_mode",
             self.data.output_match_mode
@@ -3481,6 +3790,8 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
                 else (sorted(self.data.cloth_parts)[0] if self.data.cloth_parts else "")
             )
         self._sync_cloth_graphic_widgets()
+        self._refresh_hair_group_combo()
+        self._sync_hair_graphic_widgets()
         self._refresh_part_buttons()
         self._refresh_parameter_part_combo()
         if hasattr(self, "output_match_mode_combo"):
@@ -3491,6 +3802,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
                 self.output_match_mode_combo.blockSignals(False)
         self._refresh_lists()
         self._refresh_node_flow_table()
+        self._refresh_hair_flow_controls()
         if self.data.active_part:
             self._on_select_part(self.data.active_part, focus="")
 
@@ -3531,6 +3843,13 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
                 )
         return role_name
 
+    def _sync_role_before_hair_operation(self):
+        """Make the visible Role field authoritative before generated hair work."""
+        return self._sync_scene_role_name_from_edit(
+            sync_role_info=True,
+            save_scene_state=False
+        )
+
     def _on_scene_role_edit_finished(self):
         self._sync_scene_role_name_from_edit(
             sync_role_info=True,
@@ -3551,6 +3870,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.node_config = self.node_manager.node_config
         self._sync_node_config_from_manager(save=True)
         self._refresh_scene_role_name_edit()
+        self._reload_graphic_layouts_for_current_scene()
         renamed = len(result.get("renamed", {}))
         created = len(result.get("created", {}))
         bound = len(result.get("bound", {}))
@@ -3578,6 +3898,42 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
                 ", ".join(result["bind_missing"])
             ))
         self._on_validate_nodes()
+
+    def _on_adopt_existing_scene(self):
+        role_name = self._sync_scene_role_name_from_edit(
+            sync_role_info=False,
+            save_scene_state=False
+        )
+        result = self.node_manager.adopt_existing_scene(target_role_name=role_name)
+        self.node_config = self.node_manager.node_config
+        self.node_manager.sync_existing_part_nodes_from_scene(
+            allowed_parts=self.data.cloth_parts.keys(),
+            import_unknown=False
+        )
+        saved_state = self.node_manager.save_tool_state_to_scene(
+            self._current_scene_tool_state()
+        )
+        self._refresh_scene_role_name_edit()
+        self._reload_graphic_layouts_for_current_scene()
+        self._refresh_assignment_widgets_after_restore()
+        adopted = result.get("adopted", {})
+        missing = result.get("missing", [])
+        self._log(
+            "Adopted existing scene: source='{}', target='{}', {} entry node(s){}.".format(
+                result.get("source_role", ""),
+                result.get("target_role", ""),
+                len(adopted),
+                " and saved HIP state" if saved_state else ""
+            )
+        )
+        if missing:
+            self._log("Adopt skipped missing entry nodes: {}".format(
+                ", ".join(missing)
+            ))
+        if result.get("cleared"):
+            self._log("Rebound stale role marker(s): {}".format(
+                ", ".join(sorted(set(result["cleared"])))
+            ))
 
     def _on_bind_scene_nodes(self):
         self._sync_scene_role_name_from_edit(sync_role_info=True)
@@ -3664,6 +4020,19 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         index = self.hair_group_level_combo.currentIndex()
         return self.hair_group_level_combo.itemData(index) or "parent"
 
+    def _current_hair_export_options(self):
+        frame_start = self.hair_export_frame_start_spin.value()
+        frame_end = self.hair_export_frame_end_spin.value()
+        if frame_end < frame_start:
+            frame_start, frame_end = frame_end, frame_start
+        return {
+            "mode": self.hair_export_mode_combo.currentData() or "split",
+            "output_dir": self.hair_export_dir_edit.text().strip() or "$HIP/hair_abc",
+            "frame_start": frame_start,
+            "frame_end": frame_end,
+            "frame_step": self.hair_export_frame_step_spin.value(),
+        }
+
     def _hair_paths_from_current_source(self):
         abc_path = self._current_hair_abc_path()
         if not abc_path:
@@ -3671,6 +4040,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         return abc_parser.parse_abc_file(abc_path)
 
     def _on_pick_hair_paths(self):
+        self._sync_role_before_hair_operation()
         paths = self._hair_paths_from_current_source()
         if not paths:
             self._log("Set a valid Hair ABC source before picking hair paths.")
@@ -3690,6 +4060,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self._log("Picked {} hair path(s).".format(len(dialog.selected_paths)))
 
     def _on_build_hair_groups(self):
+        self._sync_role_before_hair_operation()
         hair_abc_path = self._current_hair_abc_path()
         if not hair_abc_path:
             self._log("Set a Hair ABC source before building hair groups.")
@@ -3708,8 +4079,16 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             group_level=self.node_config["hair_group_level"]
         )
         self._sync_node_config_from_manager(save=True)
+        self._sync_hair_graphic_widgets()
         groups = result.get("groups", {})
         if result.get("created") and groups:
+            if hasattr(self, "hair_status_label"):
+                self.hair_status_label.setText(
+                    "Built {} hair group(s), rule={}.".format(
+                        len(groups),
+                        self.node_config["hair_group_level"]
+                    )
+                )
             self._log(
                 "Built hair groups: {} group(s), rule={}.".format(
                     len(groups),
@@ -3717,6 +4096,8 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
                 )
             )
         else:
+            if hasattr(self, "hair_status_label"):
+                self.hair_status_label.setText("No hair groups built.")
             self._log(
                 "No hair groups built. Check hair ABC fileName and root: {} -> {}".format(
                     self.node_manager.get_hair_abc_node_path(),
@@ -4441,13 +4822,61 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         self.cloth_graphic_zones = _portable_graphic_zones(self.cloth_graphic_zones)
         self.cloth_graphic_config = {
             "version": 1,
+            "role": self.node_manager.current_scene_role_name() if hasattr(self, "node_manager") else "",
             "zones": self.cloth_graphic_zones,
         }
-        config.save_json(
-            config.config_path("cloth_graphic_layout.json"),
-            self.cloth_graphic_config
+        config.save_json(self._graphic_layout_config_path("cloth"), self.cloth_graphic_config)
+        self._sync_cloth_graphic_widgets()
+
+    def _save_hair_graphic_layout(self):
+        self.hair_graphic_zones = _portable_graphic_zones(self.hair_graphic_zones)
+        self.hair_graphic_config = {
+            "version": 1,
+            "role": self.node_manager.current_scene_role_name() if hasattr(self, "node_manager") else "",
+            "zones": self.hair_graphic_zones,
+        }
+        config.save_json(self._graphic_layout_config_path("hair"), self.hair_graphic_config)
+        self._sync_hair_graphic_widgets()
+
+    def _load_graphic_layout_config(self, kind):
+        default_file = "{}_graphic_layout.json".format(kind)
+        default_config = config.load_json(config.config_path(default_file), {})
+        scene_path = self._graphic_layout_config_path(kind)
+        if scene_path != config.config_path(default_file) and os.path.exists(scene_path):
+            return config.load_json(scene_path, default_config)
+        return default_config
+
+    def _reload_graphic_layouts_for_current_scene(self):
+        self.cloth_graphic_config = self._load_graphic_layout_config("cloth")
+        self.cloth_graphic_zones = _portable_graphic_zones(
+            self.cloth_graphic_config.get("zones", ClothPartMapWidget.default_layout_zones())
+        )
+        self.hair_graphic_config = self._load_graphic_layout_config("hair")
+        self.hair_graphic_zones = _portable_graphic_zones(
+            self.hair_graphic_config.get("zones", [])
         )
         self._sync_cloth_graphic_widgets()
+        self._sync_hair_graphic_widgets()
+
+    def _graphic_layout_config_path(self, kind):
+        role = self.node_manager.current_scene_role_name() if hasattr(self, "node_manager") else ""
+        hip_path = ""
+        if hou is not None:
+            try:
+                hip_path = hou.hipFile.path()
+            except Exception:
+                hip_path = ""
+        if not hip_path or hip_path == "untitled.hip":
+            return config.config_path("{}_graphic_layout.json".format(kind))
+        key = "{}|{}".format(os.path.normpath(hip_path), role or "role")
+        digest = hashlib.md5(key.encode("utf-8")).hexdigest()[:12]
+        folder = os.path.join(config.CONFIG_DIR, "graphic_layouts")
+        filename = "{}_{}_{}.json".format(
+            kind,
+            re.sub(r"[^0-9a-zA-Z_]+", "_", role or "role").strip("_") or "role",
+            digest
+        )
+        return os.path.join(folder, filename)
 
     def _sync_cloth_graphic_widgets(self):
         if hasattr(self, "cloth_map"):
@@ -4458,6 +4887,237 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
         if panel is not None:
             panel.sync_from_owner()
 
+    def _sync_hair_graphic_widgets(self):
+        groups = self.node_manager.hair_group_names()
+        if hasattr(self, "hair_map"):
+            self.hair_map.set_layout_zones(self.hair_graphic_zones)
+            self.hair_map.set_parts(groups)
+            self.hair_map.set_active_part(self.active_hair_group)
+
+    def _refresh_hair_group_combo(self):
+        if not hasattr(self, "hair_group_combo"):
+            return
+        self.node_manager.sync_existing_hair_groups_from_scene()
+        self.node_config = self.node_manager.node_config
+        groups = self.node_manager.hair_group_names()
+        self._refreshing_hair_group_combo = True
+        self.hair_group_combo.clear()
+        for group_name in groups:
+            self.hair_group_combo.addItem(group_name)
+        if self.active_hair_group not in groups:
+            self.active_hair_group = groups[0] if groups else ""
+        if self.active_hair_group:
+            index = self.hair_group_combo.findText(self.active_hair_group)
+            if index >= 0:
+                self.hair_group_combo.setCurrentIndex(index)
+        self._refreshing_hair_group_combo = False
+        self.node_config["active_hair_group"] = self.active_hair_group
+        self._sync_hair_graphic_widgets()
+
+    def _on_hair_group_combo_changed(self, index):
+        if self._refreshing_hair_group_combo or index < 0:
+            return
+        self._on_select_hair_group(self.hair_group_combo.itemText(index))
+
+    def _on_select_hair_group(self, group_name):
+        if not group_name:
+            return
+        self.active_hair_group = group_name
+        self.node_config["active_hair_group"] = group_name
+        self._refresh_hair_group_combo()
+        self._refresh_hair_flow_controls()
+        self.node_manager.save_tool_state_to_scene(self._current_scene_tool_state())
+        node_path = self.node_manager.get_hair_flow_node_path(group_name, "vellum_hair")
+        if not node_path:
+            node_path = self.node_manager.get_hair_flow_node_path(group_name, "null")
+        if node_path:
+            self.node_manager.jump_to_node(node_path)
+        self._log("Active hair group: {}".format(group_name))
+
+    def _refresh_hair_flow_controls(self):
+        if not hasattr(self, "hair_flow_status_label"):
+            return
+        group_name = self.active_hair_group
+        self.hair_flow_part_label.setText("Active Hair: {}".format(group_name or "—"))
+        widgets = [
+            self.hair_solve_enabled_chk,
+            self.hair_density_spin,
+            self.hair_thickness_spin,
+            self.hair_stretch_stiffness_spin,
+            self.hair_stretch_exp_spin,
+            self.hair_bend_stiffness_spin,
+            self.hair_bend_exp_spin,
+            self.hair_bend_damping_spin,
+            self.hair_pin_stretch_spin,
+            self.hair_pin_exp_spin,
+        ]
+        for widget in widgets:
+            widget.blockSignals(True)
+        if not group_name:
+            self.hair_flow_map.set_node_status({})
+            self.hair_flow_status_label.setText("Build hair groups, then select a hair part.")
+            for widget in widgets:
+                widget.blockSignals(False)
+            return
+        self.node_manager.sync_existing_hair_groups_from_scene()
+        self.hair_solve_enabled_chk.setChecked(self.node_manager.hair_group_solve_enabled(group_name))
+        self.hair_density_spin.setValue(float(self.node_manager.get_hair_flow_node_parm(
+            group_name, "vellum_hair", "density", 0.000003
+        ) or 0.000003))
+        self.hair_thickness_spin.setValue(float(self.node_manager.get_hair_flow_node_parm(
+            group_name, "vellum_hair", "thickness", 0.0003
+        ) or 0.0003))
+        self.hair_stretch_stiffness_spin.setValue(float(self.node_manager.get_hair_flow_node_parm(
+            group_name, "vellum_hair", "stretchstiffness", 1.0
+        ) or 1.0))
+        self.hair_stretch_exp_spin.setValue(self._hair_exp_parm_value(group_name, "vellum_hair", "stretchstiffnessexp", 3))
+        self.hair_bend_stiffness_spin.setValue(float(self.node_manager.get_hair_flow_node_parm(
+            group_name, "vellum_hair", "bendstiffness", 5.0
+        ) or 5.0))
+        self.hair_bend_exp_spin.setValue(self._hair_exp_parm_value(group_name, "vellum_hair", "bendstiffnessexp", -7))
+        self.hair_bend_damping_spin.setValue(float(self.node_manager.get_hair_flow_node_parm(
+            group_name, "vellum_hair", "benddampingratio", 0.03
+        ) or 0.03))
+        self.hair_pin_stretch_spin.setValue(float(self.node_manager.get_hair_flow_node_parm(
+            group_name, "vellum_pin", "stretchstiffness", 5.0
+        ) or 5.0))
+        self.hair_pin_exp_spin.setValue(self._hair_exp_parm_value(group_name, "vellum_pin", "stretchstiffnessexp", -3))
+        for widget in widgets:
+            widget.blockSignals(False)
+
+        status = {}
+        missing = []
+        for key, label in (
+                ("attribute_wrangle", "Glue Wrangle"),
+                ("vellum_hair", "Vellum Hair"),
+                ("vellum_pin", "Vellum Pin"),
+                ("vellumpack", "Vellum Pack")):
+            path = self.node_manager.get_hair_flow_node_path(group_name, key)
+            available = bool(path and self.node_manager.get_node(path) is not None)
+            status[key] = {"available": available}
+            if not available:
+                missing.append(label)
+        self.hair_flow_map.set_node_status(status)
+        if missing:
+            self.hair_flow_status_label.setText(
+                "Missing: {}. Click Build / Update Hair Flow.".format(", ".join(missing))
+            )
+        else:
+            self.hair_flow_status_label.setText(
+                "Ready: density {density:g}, thickness {thickness:g}, pin by glue.".format(
+                    density=self.hair_density_spin.value(),
+                    thickness=self.hair_thickness_spin.value()
+                )
+            )
+
+    def _hair_exp_parm_value(self, group_name, key, parm_name, default):
+        node = self.node_manager.get_node(
+            self.node_manager.get_hair_flow_node_path(group_name, key)
+        )
+        parm = node.parm(parm_name) if node is not None else None
+        if parm is None:
+            return int(default)
+        try:
+            return int(float(parm.evalAsString()))
+        except Exception:
+            try:
+                return int(round(float(parm.eval())))
+            except Exception:
+                return int(default)
+
+    def _on_ensure_hair_flow(self):
+        self._sync_role_before_hair_operation()
+        result = self.node_manager.ensure_hair_flow_nodes()
+        self._sync_node_config_from_manager()
+        self._refresh_hair_group_combo()
+        self._refresh_hair_flow_controls()
+        self._log("Updated hair flow for {} group(s).".format(len(result or {})))
+
+    def _on_hair_flow_graphic_selected(self, key):
+        if not self.active_hair_group:
+            self._log("Select a hair group first.")
+            return
+        node_path = self.node_manager.get_hair_flow_node_path(self.active_hair_group, key)
+        if not node_path or self.node_manager.get_node(node_path) is None:
+            self._log("Build hair flow before displaying '{}'.".format(key))
+            return
+        self._display_group_node(node_path, key)
+
+    def _on_hair_parameter_changed(self, *args):
+        if not self.active_hair_group:
+            return
+        self._apply_hair_parameter_widgets_to_group(self.active_hair_group)
+        self._refresh_hair_flow_controls()
+
+    def _on_hair_solve_enabled_toggled(self, enabled):
+        if not self.active_hair_group:
+            return
+        self._sync_role_before_hair_operation()
+        self.node_manager.set_hair_group_solve_enabled(self.active_hair_group, enabled)
+        self.node_manager.ensure_hair_flow_nodes()
+        self._sync_node_config_from_manager()
+        self._refresh_hair_flow_controls()
+        self._log("{} solve nodes for hair group {}.".format(
+            "Enabled" if enabled else "Disabled",
+            self.active_hair_group
+        ))
+
+    def _apply_hair_parameter_widgets_to_group(self, group_name):
+        group_data = self.node_manager.get_hair_group_data(group_name)
+        flow = group_data.setdefault("flow", {})
+        flow["solve_enabled"] = bool(self.hair_solve_enabled_chk.isChecked())
+        flow["vellum_hair"] = {
+            "density": self.hair_density_spin.value(),
+            "thickness": self.hair_thickness_spin.value(),
+            "stretchstiffness": self.hair_stretch_stiffness_spin.value(),
+            "stretchstiffnessexp": self.hair_stretch_exp_spin.value(),
+            "bendstiffness": self.hair_bend_stiffness_spin.value(),
+            "bendstiffnessexp": self.hair_bend_exp_spin.value(),
+            "benddampingratio": self.hair_bend_damping_spin.value(),
+        }
+        flow["vellum_pin"] = {
+            "stretchstiffness": self.hair_pin_stretch_spin.value(),
+            "stretchstiffnessexp": self.hair_pin_exp_spin.value(),
+        }
+        self.node_manager.set_hair_group_solve_enabled(group_name, flow["solve_enabled"])
+        self.node_manager.set_hair_flow_node_parm(group_name, "vellum_hair", "density", self.hair_density_spin.value())
+        self.node_manager.set_hair_flow_node_parm(group_name, "vellum_hair", "thickness", self.hair_thickness_spin.value())
+        self.node_manager.set_hair_flow_node_parm(group_name, "vellum_hair", "stretchstiffness", self.hair_stretch_stiffness_spin.value())
+        self.node_manager.set_hair_flow_node_menu_parm(group_name, "vellum_hair", "stretchstiffnessexp", str(self.hair_stretch_exp_spin.value()))
+        self.node_manager.set_hair_flow_node_parm(group_name, "vellum_hair", "bendstiffness", self.hair_bend_stiffness_spin.value())
+        self.node_manager.set_hair_flow_node_menu_parm(group_name, "vellum_hair", "bendstiffnessexp", str(self.hair_bend_exp_spin.value()))
+        self.node_manager.set_hair_flow_node_parm(group_name, "vellum_hair", "benddampingratio", self.hair_bend_damping_spin.value())
+        self.node_manager.set_hair_flow_node_parm(group_name, "vellum_pin", "stretchstiffness", self.hair_pin_stretch_spin.value())
+        self.node_manager.set_hair_flow_node_menu_parm(group_name, "vellum_pin", "stretchstiffnessexp", str(self.hair_pin_exp_spin.value()))
+        self.node_manager.set_hair_flow_node_menu_parm(group_name, "vellum_pin", "stretchstiffnessscalemode", "attrib")
+        self.node_manager.set_hair_flow_node_parm(group_name, "vellum_pin", "stretchstiffnessattrib", "glue")
+        self.node_manager.save_tool_state_to_scene(self._current_scene_tool_state())
+
+    def _on_apply_hair_params_to_all(self):
+        self._sync_role_before_hair_operation()
+        groups = self.node_manager.hair_group_names()
+        if not groups:
+            self._log("No hair groups to update.")
+            return
+        for group_name in groups:
+            self._apply_hair_parameter_widgets_to_group(group_name)
+        self.node_manager.ensure_hair_flow_nodes()
+        self._sync_node_config_from_manager()
+        self._refresh_hair_flow_controls()
+        self._log("Applied hair parameter controls to {} group(s).".format(len(groups)))
+
+    def _on_customize_hair_graphic(self):
+        dialog = ClothGraphicEditorDialog(
+            self.hair_graphic_zones,
+            self.node_manager.hair_group_names(),
+            self
+        )
+        if dialog.exec_() != QtWidgets.QDialog.Accepted:
+            return
+        self.hair_graphic_zones = dialog.result_zones()
+        self._save_hair_graphic_layout()
+        self._log("Saved hair graphic layout.")
+
     def _sync_node_config_from_manager(self, save=True, save_template=False):
         self.node_config = self.node_manager.node_config
         if save:
@@ -4466,9 +5126,13 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             self.node_manager.save_tool_state_to_scene(self._current_scene_tool_state())
         self._refresh_scene_role_name_edit()
         self._refresh_node_flow_table()
+        self._refresh_hair_group_combo()
+        self._refresh_hair_flow_controls()
 
     def _current_scene_tool_state(self):
         return {
+            "scene_role_name": self.node_config.get("scene_role_name", ""),
+            "role_info_node": self.node_config.get("role_info_node", ""),
             "abc_path": self.data.abc_path,
             "all_objects": list(self.data.all_objects),
             "collision_objects": list(self.data.collision_objects),
@@ -4479,6 +5143,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
                 for part, paths in self.data.cloth_parts.items()
             },
             "active_part": self.data.active_part,
+            "active_hair_group": self.active_hair_group,
             "output_match_mode": self.data.output_match_mode,
             "output_match_overrides": dict(self.data.output_match_overrides),
             "output_match_exclusions": list(self.data.output_match_exclusions),
@@ -4489,6 +5154,7 @@ class HoudiniClothToolPanel(QtWidgets.QWidget):
             "version_base_state": self.version_base_state,
             "version_signature": self.version_signature,
             "solver_input": dict(self.node_config.get("solver_input", {}) or {}),
+            "hair": dict(self.node_config.get("hair", {}) or {}),
         }
 
     def _on_add_to_collision(self):

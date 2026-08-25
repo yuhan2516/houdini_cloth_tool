@@ -1,11 +1,11 @@
 {
   "cloth": {
-    "bend_damping_ratio": 0.01,
-    "bend_stiffness": 2.0,
+    "bend_damping_ratio": 0.03,
+    "bend_stiffness": 1.0,
     "bend_stiffness_exp": -6,
-    "compression_stiffness": 1.0,
-    "compression_stiffness_exp": 0,
-    "density": 0.10000000000000009,
+    "compression_stiffness": 5.0,
+    "compression_stiffness_exp": -1,
+    "density": 0.03,
     "density_mode": 3,
     "normal_drag": 10.0,
     "stretch_damping_ratio": 0.001,
@@ -13,7 +13,23 @@
     "stretch_stiffness_exp": 2,
     "tangent_drag": 0.1,
     "thickness": 0.01,
-    "thickness_mode": 3
+    "thickness_mode": 2
+  },
+  "cloth2": {
+    "bend_damping_ratio": 0.03,
+    "bend_stiffness": 1.0,
+    "bend_stiffness_exp": -6,
+    "compression_stiffness": 5.0,
+    "compression_stiffness_exp": -1,
+    "density": 0.1,
+    "density_mode": 3,
+    "normal_drag": 10.0,
+    "stretch_damping_ratio": 0.001,
+    "stretch_stiffness": 1.0,
+    "stretch_stiffness_exp": 2,
+    "tangent_drag": 0.1,
+    "thickness": 0.01,
+    "thickness_mode": 2
   },
   "heavy_coat": {
     "bend_damping_ratio": 0.05,

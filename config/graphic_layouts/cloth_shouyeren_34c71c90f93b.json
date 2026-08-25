@@ -1,0 +1,70 @@
+{
+  "role": "shouyeren",
+  "version": 1,
+  "zones": [
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_coat",
+      "image_aspect_ratio": 1.122511485451761,
+      "image_path": "assets/cloth_graphics/shouyeren_part_coat_1787207010928.png",
+      "label": "coat",
+      "part": "coat",
+      "rect": [
+        0.08140000000000003,
+        0.12698390177353341,
+        0.3772,
+        0.33603219645293314
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_huyao",
+      "image_aspect_ratio": 0.33916083916083917,
+      "image_path": "assets/cloth_graphics/shouyeren_part_huyao_1787207014642.png",
+      "label": "huyao",
+      "part": "huyao",
+      "rect": [
+        0.670205944055944,
+        0.11870000000000001,
+        0.11958811188811189,
+        0.35259999999999997
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_pifeng",
+      "image_aspect_ratio": 1.2107023411371238,
+      "image_path": "assets/cloth_graphics/shouyeren_part_pifeng_1787207018945.png",
+      "label": "pifeng",
+      "part": "pifeng",
+      "rect": [
+        0.08140000000000003,
+        0.5692226519337017,
+        0.3772,
+        0.3115546961325966
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_qunzi",
+      "image_aspect_ratio": 0.7229800629590766,
+      "image_path": "assets/cloth_graphics/shouyeren_part_qunzi_1787207023100.png",
+      "label": "qunzi",
+      "part": "qunzi",
+      "rect": [
+        0.6025386149003148,
+        0.5487,
+        0.2549227701993704,
+        0.35259999999999997
+      ],
+      "shape": "image"
+    }
+  ]
+}

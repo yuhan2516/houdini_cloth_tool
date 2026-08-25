@@ -1,0 +1,118 @@
+{
+  "role": "C1300CYJ",
+  "version": 1,
+  "zones": [
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_coat",
+      "image_aspect_ratio": 1.0348977135980746,
+      "image_path": "assets/cloth_graphics/C1300CYJ_part_coat_1787336574426.png",
+      "label": "coat",
+      "part": "coat",
+      "rect": [
+        0.0716983553951063,
+        0.1058,
+        0.24326995587645409,
+        0.23506666666666667
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_huyao",
+      "image_aspect_ratio": 1.0348977135980746,
+      "image_path": "assets/cloth_graphics/C1300CYJ_part_huyao_1787336579066.png",
+      "label": "huyao",
+      "part": "",
+      "rect": [
+        0.37836502206177297,
+        0.1058,
+        0.24326995587645409,
+        0.23506666666666667
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_pants",
+      "image_aspect_ratio": 1.0348977135980746,
+      "image_path": "assets/cloth_graphics/C1300CYJ_part_pants_1787336583823.png",
+      "label": "pants",
+      "part": "",
+      "rect": [
+        0.6850316887284398,
+        0.1058,
+        0.24326995587645409,
+        0.23506666666666667
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_piaodai",
+      "image_aspect_ratio": 1.0348977135980746,
+      "image_path": "assets/cloth_graphics/C1300CYJ_part_piaodai_1787336588621.png",
+      "label": "piaodai",
+      "part": "",
+      "rect": [
+        0.0716983553951063,
+        0.3924666666666667,
+        0.24326995587645409,
+        0.23506666666666667
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_pifeng",
+      "image_aspect_ratio": 1.0348977135980746,
+      "image_path": "assets/cloth_graphics/C1300CYJ_part_pifeng_1787336592791.png",
+      "label": "pifeng",
+      "part": "",
+      "rect": [
+        0.37836502206177297,
+        0.3924666666666667,
+        0.24326995587645409,
+        0.23506666666666667
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_qunzi",
+      "image_aspect_ratio": 1.0348977135980746,
+      "image_path": "assets/cloth_graphics/C1300CYJ_part_qunzi_1787336596917.png",
+      "label": "qunzi",
+      "part": "",
+      "rect": [
+        0.6850316887284398,
+        0.3924666666666667,
+        0.24326995587645409,
+        0.23506666666666667
+      ],
+      "shape": "image"
+    },
+    {
+      "auto_generated": true,
+      "color": "#4a6073",
+      "id": "auto_yaojia",
+      "image_aspect_ratio": 1.0348977135980746,
+      "image_path": "assets/cloth_graphics/C1300CYJ_part_yaojia_1787336601286.png",
+      "label": "yaojia",
+      "part": "",
+      "rect": [
+        0.0716983553951063,
+        0.6791333333333334,
+        0.24326995587645409,
+        0.23506666666666667
+      ],
+      "shape": "image"
+    }
+  ]
+}
